@@ -1,0 +1,580 @@
+#![windows_subsystem = "windows"]
+
+mod art;
+mod update;
+use std::{
+    cell::RefCell,
+    fs,
+    mem::{size_of, zeroed},
+    path::PathBuf,
+    ptr::{null, null_mut},
+    time::Instant,
+};
+use tiny_skia::Pixmap;
+use winapi::{
+    shared::{minwindef::*, windef::*},
+    um::{commdlg::*, libloaderapi::GetModuleHandleW, wingdi::*, winuser::*},
+};
+
+const HORIZONTAL_WHEEL: u16 = 0x0800;
+const SIZES: [i32; 3] = [112, 208, 320];
+type Palette = [u32; 6];
+const DESK: [u32; 3] = [0x363049, 0xffecd4, 0xf9aa77];
+const COATS: [(&str, u32, u32, u32); 15] = [
+    ("Уголёк", 0x323049, 0x4c4563, 0xceea89),
+    ("Янтарь", 0x29232c, 0x514150, 0xffbd66),
+    ("Рыжик", 0xd88745, 0xffd294, 0x769c63),
+    ("Калико", 0xf9ead5, 0xd98650, 0xb5ca63),
+    ("Серый с белым", 0x798398, 0xf5eddc, 0xffc674),
+    ("Серебро", 0xc3cbd6, 0xebf1f3, 0x74c9a8),
+    ("Мокко", 0x9d816e, 0xe9c9ae, 0x8cceee),
+    ("Луна", 0x7886a6, 0xa9b8d5, 0x8ddde8),
+    ("Персик", 0xe6a692, 0xffdcbd, 0xa0c679),
+    ("Сиамский", 0xe6c6a9, 0x69505c, 0x83c6fa),
+    ("Белоснежка", 0xf5eee9, 0xd6c6d9, 0x9dbdfc),
+    ("Шоколад", 0x65443e, 0xa17467, 0xffcf78),
+    ("Лаванда", 0x9284b1, 0xc7b5d6, 0xeed080),
+    ("Лисёнок", 0xbf624c, 0xffdfb8, 0xc7e186),
+    ("Мята", 0x54867e, 0xa8d4b8, 0xffdb94),
+];
+
+struct State {
+    start: Instant,
+    last: f32,
+    typed: f32,
+    clicked: f32,
+    scrolled: f32,
+    petted: f32,
+    paw: bool,
+    scan: u16,
+    labels: [Option<char>; 58],
+    layout: usize,
+    size: usize,
+    colors: Palette,
+    profiles: Vec<Palette>,
+    green: bool,
+    private: bool,
+    password_field: bool,
+    position: Option<(i32, i32)>,
+}
+impl State {
+    fn new() -> Self {
+        let mut s = Self {
+            start: Instant::now(),
+            last: 0.,
+            typed: -10.,
+            clicked: -10.,
+            scrolled: -10.,
+            petted: -10.,
+            paw: false,
+            scan: 0,
+            labels: [None; 58],
+            layout: 0,
+            size: 1,
+            colors: [
+                COATS[0].1, COATS[0].2, COATS[0].3, DESK[0], DESK[1], DESK[2],
+            ],
+            profiles: Vec::new(),
+            green: false,
+            private: false,
+            password_field: false,
+            position: None,
+        };
+        if let Ok(data) = fs::read_to_string(settings()) {
+            for (i, line) in data.lines().enumerate() {
+                let v: Vec<_> = line
+                    .split_whitespace()
+                    .map(str::parse::<i32>)
+                    .collect::<Result<_, _>>()
+                    .unwrap_or_default();
+                if let [a, b, c, d, e, f] = v[..] {
+                    if [a, b, c, d, e, f]
+                        .iter()
+                        .all(|n| (0..=0xffffff).contains(n))
+                    {
+                        let p = [a, b, c, d, e, f].map(|n| n as u32);
+                        if i == 1 {
+                            s.colors = p;
+                        } else if i > 1 {
+                            s.profiles.push(p);
+                        }
+                    }
+                }
+                if i == 0 {
+                    if let [size, green, private, x, y] = v[..] {
+                        s.size = size.clamp(0, 2) as usize;
+                        s.green = green != 0;
+                        s.private = private != 0;
+                        s.position = Some((x, y));
+                    }
+                }
+            }
+        }
+        s
+    }
+    fn eyes_closed(&self) -> bool {
+        self.private || self.password_field
+    }
+    fn now(&self) -> f32 {
+        self.start.elapsed().as_secs_f32()
+    }
+    fn save(&self) {
+        let path = settings();
+        let (x, y) = self.position.unwrap_or_default();
+        let mut data = format!(
+            "{} {} {} {x} {y}\n",
+            self.size,
+            u8::from(self.green),
+            u8::from(self.private)
+        );
+        for p in std::iter::once(&self.colors).chain(&self.profiles) {
+            data.push_str(&p.map(|n| n.to_string()).join(" "));
+            data.push('\n');
+        }
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(path, data);
+    }
+}
+
+fn settings() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("DesktopCat")
+        .join("settings.txt")
+}
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+thread_local! { static STATE: RefCell<State> = RefCell::new(State::new()); }
+
+unsafe fn paint(hwnd: HWND) {
+    let mut origin: RECT = zeroed();
+    GetWindowRect(hwnd, &mut origin);
+    let mut cursor: POINT = zeroed();
+    GetCursorPos(&mut cursor);
+    let frame = STATE.with(|cell| {
+        let mut s = cell.borrow_mut();
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), null_mut()));
+        if layout as usize != s.layout {
+            for (row, _, _) in art::ROWS {
+                for &scan in row {
+                    let vk = MapVirtualKeyExW(scan as u32, MAPVK_VSC_TO_VK, layout);
+                    let mut output = [0u16; 8];
+                    let count = ToUnicodeEx(
+                        vk,
+                        scan as u32,
+                        [0u8; 256].as_ptr(),
+                        output.as_mut_ptr(),
+                        output.len() as i32,
+                        4,
+                        layout,
+                    );
+                    s.labels[scan as usize] = if count > 0 {
+                        char::decode_utf16(output[..count as usize].iter().copied())
+                            .next()
+                            .and_then(Result::ok)
+                            .filter(|ch| !ch.is_control() && !ch.is_whitespace())
+                            .map(|ch| ch.to_uppercase().next().unwrap_or(ch))
+                    } else {
+                        None
+                    };
+                }
+            }
+            s.layout = layout as usize;
+        }
+        let size = SIZES[s.size];
+        let x = (cursor.x - origin.left) as f32 * 208. / size as f32;
+        let y = (cursor.y - origin.top) as f32 * 208. / size as f32;
+        let now = s.now();
+        s.password_field = password_field();
+        if s.eyes_closed() || now - s.typed >= 0.22 {
+            s.scan = 0;
+        }
+        if (x - 99.).powi(2) / 42_f32.powi(2) + (y - 66.).powi(2) / 37_f32.powi(2) < 1. {
+            s.petted = now;
+            s.last = now;
+        }
+        let mut pix = Pixmap::new(size as u32, size as u32).unwrap();
+        art::draw(&mut pix, &s, x, y);
+        pix
+    });
+    let side = frame.width() as i32;
+    let screen = GetDC(null_mut());
+    if screen.is_null() {
+        return;
+    }
+    let dc = CreateCompatibleDC(screen);
+    if !dc.is_null() {
+        let mut bitmap: BITMAPINFO = zeroed();
+        bitmap.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+        bitmap.bmiHeader.biWidth = side;
+        bitmap.bmiHeader.biHeight = -side;
+        bitmap.bmiHeader.biPlanes = 1;
+        bitmap.bmiHeader.biBitCount = 32;
+        let mut pixels = null_mut();
+        let dib = CreateDIBSection(dc, &bitmap, DIB_RGB_COLORS, &mut pixels, null_mut(), 0);
+        if !dib.is_null() {
+            let bgra = std::slice::from_raw_parts_mut(pixels.cast::<u8>(), frame.data().len());
+            for (dst, src) in bgra.chunks_exact_mut(4).zip(frame.data().chunks_exact(4)) {
+                dst.copy_from_slice(&[src[2], src[1], src[0], src[3]]);
+            }
+            let previous = SelectObject(dc, dib.cast());
+            let mut blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            UpdateLayeredWindow(
+                hwnd,
+                screen,
+                null_mut(),
+                &mut SIZE { cx: side, cy: side },
+                dc,
+                &mut POINT { x: 0, y: 0 },
+                0,
+                &mut blend,
+                ULW_ALPHA,
+            );
+            SelectObject(dc, previous);
+            DeleteObject(dib.cast());
+        }
+        DeleteDC(dc);
+    }
+    ReleaseDC(null_mut(), screen);
+}
+
+unsafe fn add(menu: HMENU, id: usize, label: &str, checked: bool) {
+    AppendMenuW(
+        menu,
+        MF_STRING | if checked { MF_CHECKED } else { 0 },
+        id,
+        wide(label).as_ptr(),
+    );
+}
+unsafe fn submenu(menu: HMENU, child: HMENU, label: &str) {
+    AppendMenuW(menu, MF_POPUP, child as usize, wide(label).as_ptr());
+}
+unsafe fn menu(hwnd: HWND) {
+    let root = CreatePopupMenu();
+    if root.is_null() {
+        return;
+    }
+    STATE.with(|cell| {
+        let s = cell.borrow();
+        let sizes = CreatePopupMenu();
+        for (i, name) in ["Мини", "Маленький", "Большой"].iter().enumerate() {
+            add(sizes, 10 + i, name, s.size == i);
+        }
+        submenu(root, sizes, "Размер");
+        let coats = CreatePopupMenu();
+        for (i, &(name, fur, mark, eye)) in COATS.iter().enumerate() {
+            add(coats, 30 + i, name, s.colors[..3] == [fur, mark, eye]);
+        }
+        submenu(root, coats, "Окрасы");
+        let colors = CreatePopupMenu();
+        for (i, name) in [
+            "Шерсть",
+            "Отметины",
+            "Глаза",
+            "Корпус клавиатуры",
+            "Клавиши",
+            "Мышь",
+        ]
+        .iter()
+        .enumerate()
+        {
+            add(colors, 60 + i, name, false);
+        }
+        add(colors, 70, "Сохранить текущие цвета", false);
+        submenu(root, colors, "Настроить цвета");
+        if !s.profiles.is_empty() {
+            let profiles = CreatePopupMenu();
+            for (i, p) in s.profiles.iter().enumerate() {
+                add(
+                    profiles,
+                    100 + i,
+                    &format!("Палитра {}", i + 1),
+                    *p == s.colors,
+                );
+            }
+            submenu(root, profiles, "Сохранённые палитры");
+        }
+        add(root, 1, "Зелёный фон", s.green);
+        add(root, 2, "Закрыть глаза", s.private);
+        AppendMenuW(root, MF_SEPARATOR, 0, null());
+        add(root, 3, "Выход", false);
+    });
+    let mut pt: POINT = zeroed();
+    GetCursorPos(&mut pt);
+    SetForegroundWindow(hwnd);
+    let id = TrackPopupMenu(
+        root,
+        TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        pt.x,
+        pt.y,
+        0,
+        hwnd,
+        null(),
+    );
+    PostMessageW(hwnd, WM_NULL, 0, 0);
+    DestroyMenu(root);
+    if id == 3 {
+        DestroyWindow(hwnd);
+        return;
+    }
+    if (60..66).contains(&id) {
+        let i = (id - 60) as usize;
+        let color = STATE.with(|s| s.borrow().colors[i]);
+        let mut custom = [0u32; 16];
+        let mut dialog: CHOOSECOLORW = zeroed();
+        dialog.lStructSize = size_of::<CHOOSECOLORW>() as u32;
+        dialog.hwndOwner = hwnd;
+        dialog.rgbResult = swap_rgb(color);
+        dialog.lpCustColors = custom.as_mut_ptr();
+        dialog.Flags = CC_RGBINIT | CC_FULLOPEN;
+        if ChooseColorW(&mut dialog) != 0 {
+            STATE.with(|s| s.borrow_mut().colors[i] = swap_rgb(dialog.rgbResult));
+        }
+    }
+    STATE.with(|cell| {
+        let mut s = cell.borrow_mut();
+        match id {
+            1 => s.green = !s.green,
+            2 => {
+                s.private = !s.private;
+                s.scan = 0;
+                s.typed = -10.;
+            }
+            10..=12 => s.size = (id - 10) as usize,
+            30..=44 => {
+                let (_, a, b, c) = COATS[(id - 30) as usize];
+                s.colors[..3].copy_from_slice(&[a, b, c]);
+            }
+            70 => {
+                let colors = s.colors;
+                if !s.profiles.contains(&colors) {
+                    s.profiles.push(colors);
+                }
+            }
+            100.. => {
+                if let Some(&profile) = s.profiles.get((id - 100) as usize) {
+                    s.colors = profile;
+                }
+            }
+            _ => {}
+        }
+    });
+    if (10..=12).contains(&id) {
+        let side = STATE.with(|cell| SIZES[cell.borrow().size]);
+        fit_window(hwnd, side);
+    }
+    if id != 0 {
+        STATE.with(|cell| cell.borrow().save());
+    }
+    paint(hwnd);
+}
+unsafe fn fit_window(hwnd: HWND, side: i32) {
+    let mut rect: RECT = zeroed();
+    GetWindowRect(hwnd, &mut rect);
+    let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    let mut info: MONITORINFO = zeroed();
+    info.cbSize = size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(monitor, &mut info) == 0 {
+        return;
+    }
+    let area = info.rcWork;
+    let x = rect
+        .left
+        .clamp(area.left, (area.right - side).max(area.left));
+    let y = rect.top.clamp(area.top, (area.bottom - side).max(area.top));
+    SetWindowPos(
+        hwnd,
+        null_mut(),
+        x,
+        y,
+        side,
+        side,
+        SWP_NOZORDER | SWP_NOACTIVATE,
+    );
+    STATE.with(|cell| cell.borrow_mut().position = Some((x, y)));
+}
+
+fn swap_rgb(c: u32) -> u32 {
+    ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255)
+}
+
+unsafe fn password_field() -> bool {
+    let mut info: GUITHREADINFO = zeroed();
+    info.cbSize = size_of::<GUITHREADINFO>() as u32;
+    if GetGUIThreadInfo(0, &mut info) == 0
+        || info.hwndFocus.is_null()
+        || GetWindowLongW(info.hwndFocus, GWL_STYLE) & ES_PASSWORD as i32 == 0
+    {
+        return false;
+    }
+    let mut class = [0u16; 32];
+    let len = GetClassNameW(info.hwndFocus, class.as_mut_ptr(), class.len() as i32);
+    let name = String::from_utf16_lossy(&class[..len as usize]).to_ascii_lowercase();
+    name == "edit" || name.starts_with("richedit")
+}
+
+unsafe fn input(l: LPARAM) {
+    let mut raw: RAWINPUT = zeroed();
+    let mut bytes = size_of::<RAWINPUT>() as u32;
+    if GetRawInputData(
+        l as HRAWINPUT,
+        RID_INPUT,
+        (&mut raw as *mut RAWINPUT).cast(),
+        &mut bytes,
+        size_of::<RAWINPUTHEADER>() as u32,
+    ) == u32::MAX
+    {
+        return;
+    }
+    STATE.with(|cell| {
+        let mut s = cell.borrow_mut();
+        let now = s.now();
+        if raw.header.dwType == RIM_TYPEKEYBOARD
+            && raw.data.keyboard().Flags & RI_KEY_BREAK as u16 == 0
+        {
+            s.last = now;
+            s.typed = now;
+            s.password_field = password_field();
+            s.scan = if s.eyes_closed()
+                || raw.data.keyboard().Flags & (RI_KEY_E0 | RI_KEY_E1) as u16 != 0
+            {
+                0
+            } else {
+                raw.data.keyboard().MakeCode
+            };
+            s.paw = !s.paw;
+        } else if raw.header.dwType == RIM_TYPEMOUSE {
+            let flags = raw.data.mouse().usButtonFlags;
+            if flags
+                & (RI_MOUSE_LEFT_BUTTON_DOWN
+                    | RI_MOUSE_RIGHT_BUTTON_DOWN
+                    | RI_MOUSE_MIDDLE_BUTTON_DOWN) as u16
+                != 0
+            {
+                s.clicked = now;
+                s.last = now;
+            }
+            if flags & (RI_MOUSE_WHEEL | HORIZONTAL_WHEEL) != 0 {
+                s.scrolled = now;
+                s.last = now;
+            }
+        }
+    });
+}
+
+unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) -> LRESULT {
+    match msg {
+        WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
+        WM_TIMER => paint(hwnd),
+        WM_INPUT => input(l),
+        WM_CONTEXTMENU => menu(hwnd),
+        WM_LBUTTONDOWN => {
+            ReleaseCapture();
+            let mut pt = zeroed();
+            GetCursorPos(&mut pt);
+            let position = (pt.x as u16 as u32) | ((pt.y as u16 as u32) << 16);
+            SendMessageW(
+                hwnd,
+                WM_NCLBUTTONDOWN,
+                HTCAPTION as WPARAM,
+                position as LPARAM,
+            );
+        }
+        WM_EXITSIZEMOVE => {
+            let mut r = zeroed();
+            GetWindowRect(hwnd, &mut r);
+            STATE.with(|cell| {
+                let mut s = cell.borrow_mut();
+                s.position = Some((r.left, r.top));
+                s.save();
+            });
+        }
+        WM_DESTROY => {
+            KillTimer(hwnd, 1);
+            PostQuitMessage(0);
+        }
+        _ => {}
+    }
+    DefWindowProcW(hwnd, msg, w, l)
+}
+
+fn main() {
+    unsafe {
+        SetProcessDPIAware();
+        let name = wide("DesktopCatWindow");
+        let instance = GetModuleHandleW(null());
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(window),
+            hInstance: instance,
+            lpszClassName: name.as_ptr(),
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            ..zeroed()
+        };
+        if RegisterClassW(&class) == 0 {
+            return;
+        }
+        let mut work: RECT = zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0);
+        let (x, y, side) = STATE.with(|cell| {
+            let mut s = cell.borrow_mut();
+            let side = SIZES[s.size];
+            let default = (work.right - side - 16, work.bottom - side - 16);
+            let mut point = s.position.unwrap_or(default);
+            let center = POINT {
+                x: point.0 + side / 2,
+                y: point.1 + side / 2,
+            };
+            if MonitorFromPoint(center, MONITOR_DEFAULTTONULL).is_null() {
+                point = default;
+            }
+            s.position = Some(point);
+            (point.0, point.1, side)
+        });
+        let hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            name.as_ptr(),
+            wide("Кот на рабочем столе").as_ptr(),
+            WS_POPUP,
+            x,
+            y,
+            side,
+            side,
+            null_mut(),
+            null_mut(),
+            instance,
+            null_mut(),
+        );
+        if hwnd.is_null() {
+            return;
+        }
+        let devices = [2, 6].map(|usage| RAWINPUTDEVICE {
+            usUsagePage: 1,
+            usUsage: usage,
+            dwFlags: RIDEV_INPUTSINK,
+            hwndTarget: hwnd,
+        });
+        RegisterRawInputDevices(
+            devices.as_ptr(),
+            devices.len() as u32,
+            size_of::<RAWINPUTDEVICE>() as u32,
+        );
+        paint(hwnd);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        update::start();
+        SetTimer(hwnd, 1, 33, None);
+        let mut msg: MSG = zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}

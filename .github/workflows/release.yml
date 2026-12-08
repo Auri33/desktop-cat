@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2022
+    env:
+      DESKTOP_CAT_GITHUB_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows and Android
+        shell: pwsh
+        env:
+          DESKTOP_CAT_ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          DESKTOP_CAT_SIGN_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$') {
+              throw "Expected a vX.Y.Z release tag"
+          }
+          if (!$env:DESKTOP_CAT_ANDROID_KEYSTORE -or !$env:DESKTOP_CAT_SIGN_PASSWORD) {
+              throw 'Configure ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD before publishing.'
+          }
+          $env:DESKTOP_CAT_VERSION = $tag.Substring(1)
+          cargo +stable build --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+          $sdk = $env:ANDROID_HOME
+          & "$sdk/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $key = Join-Path $env:RUNNER_TEMP desktop-cat.p12
+          try {
+              [IO.File]::WriteAllBytes($key,[Convert]::FromBase64String($env:DESKTOP_CAT_ANDROID_KEYSTORE))
+              ./android/build.ps1 -PlatformJar "$sdk/platforms/android-35/android.jar" -BuildTools "$sdk/build-tools/35.0.0" -Jdk $env:JAVA_HOME -Version $env:DESKTOP_CAT_VERSION -Keystore $key
+          } finally {
+              Remove-Item -LiteralPath $key -ErrorAction SilentlyContinue
+          }
+
+      - name: Publish both assets together
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME target/release/desktop-cat.exe android/build/desktop-cat-android.apk --verify-tag --generate-notes --latest
+          exit $LASTEXITCODE
