@@ -117,7 +117,12 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         transform: Transform::from_scale(side / 208., side / 208.),
     };
     let [fur, mark, iris, base, key, mouse] = s.colors;
-    let trim = mix(fur, 0x17121c, 0.42);
+    let reader = s.colors[..3] == super::READER_COAT;
+    let trim = if reader {
+        0xcc8305
+    } else {
+        mix(fur, 0x17121c, 0.42)
+    };
     let time = s.now();
     let sleep = time - s.last > 35.;
     let pet = time - s.petted < 0.32;
@@ -209,6 +214,20 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
             c.oval(x + dx, head_y + dy, 8., 13., 0x201c2b);
             c.oval(x + dx - 1.6, head_y + dy - 3., 3.4, 3.4, 0xfff6e8);
         }
+    }
+    if reader {
+        let frame = 0x30292b;
+        for x in [81., 119.] {
+            let mut lens = PathBuilder::new();
+            lens.push_oval(Rect::from_xywh(x - 15., head_y - 11., 30., 25.).unwrap());
+            c.stroke(lens, frame, 2.8);
+        }
+        let mut bridge = PathBuilder::new();
+        bridge.move_to(96., head_y);
+        bridge.quad_to(100., head_y - 5., 104., head_y);
+        c.stroke(bridge, frame, 2.6);
+        c.line(frame, 2.6, &[(66., head_y), (61., head_y - 3.)]);
+        c.line(frame, 2.6, &[(134., head_y), (139., head_y - 3.)]);
     }
     c.oval(100., head_y + 13., 7., 4., 0xe699a5);
     c.line(

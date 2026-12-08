@@ -10,13 +10,13 @@ final class CatView extends View {
     private static final String[] EN = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
     private static final String[] RU = {"1234567890", "ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮЁ"};
     static final String[] NAMES = {"Уголёк","Янтарь","Рыжик","Калико","Серый с белым","Серебро","Мокко",
-        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята"};
+        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках"};
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
         {0x9d816e,0xe9c9ae,0x8cceee},{0x7886a6,0xa9b8d5,0x8ddde8},{0xe6a692,0xffdcbd,0xa0c679},
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
-        {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}
+        {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df}
     };
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
@@ -107,6 +107,7 @@ final class CatView extends View {
         c.translate((getWidth()-side)/2, (getHeight()-side)/2);
         c.scale(side/208,side/208);
         int[] coat = COATS[prefs.getInt("coat",0)];
+        boolean reader = coat[0] == 0xffd600;
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
@@ -142,7 +143,19 @@ final class CatView extends View {
             line(c,x+11*dir,79+dy,x+24*dir,76+dy,1.3f,0xa48ca4);
             line(c,x+11*dir,82+dy,x+24*dir,84+dy,1.3f,0xa48ca4);
         }
-        oval(c,101,80+dy,7,4,0xf3a4b0);
+        if (reader) {
+            int frame = 0x30292b;
+            color(frame);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.8f);
+            c.drawOval(67,57+dy,97,82+dy,p);
+            c.drawOval(105,57+dy,135,82+dy,p);
+            p.setStyle(Paint.Style.FILL);
+            curve(c,97,68+dy,99,64+dy,103,64+dy,105,68+dy,2.6f,frame);
+            line(c,67,68+dy,62,65+dy,2.6f,frame);
+            line(c,135,68+dy,140,65+dy,2.6f,frame);
+        }
+        oval(c,101,80+dy,7,4,reader ? 0x9b591a : 0xf3a4b0);
         curve(c,94,87+dy,97,90+dy,98,87+dy,101,85+dy,1.4f,0xa48ca4);
         curve(c,101,85+dy,104,89+dy,106,89+dy,108,87+dy,1.4f,0xa48ca4);
         color(0x363049);
@@ -193,4 +206,5 @@ final class CatView extends View {
         if (isShown()) postInvalidateDelayed(sleep ? 100 : 40);
     }
 }
+
 

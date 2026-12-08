@@ -20,7 +20,8 @@ const HORIZONTAL_WHEEL: u16 = 0x0800;
 const SIZES: [i32; 3] = [112, 208, 320];
 type Palette = [u32; 6];
 const DESK: [u32; 3] = [0x363049, 0xffecd4, 0xf9aa77];
-const COATS: [(&str, u32, u32, u32); 15] = [
+const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
+const COATS: [(&str, u32, u32, u32); 16] = [
     ("Уголёк", 0x323049, 0x4c4563, 0xceea89),
     ("Янтарь", 0x29232c, 0x514150, 0xffbd66),
     ("Рыжик", 0xd88745, 0xffd294, 0x769c63),
@@ -36,6 +37,12 @@ const COATS: [(&str, u32, u32, u32); 15] = [
     ("Лаванда", 0x9284b1, 0xc7b5d6, 0xeed080),
     ("Лисёнок", 0xbf624c, 0xffdfb8, 0xc7e186),
     ("Мята", 0x54867e, 0xa8d4b8, 0xffdb94),
+    (
+        "Жёлтый кот в очках",
+        READER_COAT[0],
+        READER_COAT[1],
+        READER_COAT[2],
+    ),
 ];
 
 struct State {
@@ -350,7 +357,7 @@ unsafe fn menu(hwnd: HWND) {
                 s.typed = -10.;
             }
             10..=12 => s.size = (id - 10) as usize,
-            30..=44 => {
+            choice if (30..30 + COATS.len() as i32).contains(&choice) => {
                 let (_, a, b, c) = COATS[(id - 30) as usize];
                 s.colors[..3].copy_from_slice(&[a, b, c]);
             }
