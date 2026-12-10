@@ -1,6 +1,7 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/typing_service_description"
-    android:accessibilityEventTypes="typeViewTextChanged|typeViewFocused|typeWindowStateChanged"
+    android:accessibilityEventTypes="typeViewClicked|typeViewTextChanged|typeViewTextSelectionChanged|typeViewFocused"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagInputMethodEditor"
     android:canRetrieveWindowContent="false"
     android:notificationTimeout="0" />

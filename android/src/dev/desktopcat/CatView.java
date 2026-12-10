@@ -65,7 +65,12 @@ final class CatView extends View {
             typed = 0;
         } else {
             key('\0');
+            look(right ? 0.9f : -0.9f,1f);
         }
+    }
+
+    static void externalClick() {
+        if (!ownKeyboard && !externalProtected) look(0,0.7f);
     }
 
     static void look(float x,float y) {
@@ -118,7 +123,7 @@ final class CatView extends View {
         long now = SystemClock.uptimeMillis();
         float t = (now % 600_000) / 1000f;
         boolean sleep = now-activity > 35_000;
-        float glance = Math.max(0,Math.min(1,(680-(now-looked))/340f));
+        float glance = Math.max(0,Math.min(1,(850-(now-looked))/410f));
         boolean pet = now-petted < 650;
         boolean privateMode = (ownKeyboard ? protectedField : externalProtected) || prefs.getBoolean("privacy",false);
         if (now-typed > 245 || privateMode) active = 0;
@@ -157,11 +162,13 @@ final class CatView extends View {
             if (sleep || pet || privateMode || t%5.4f > 5.26f) {
                 curve(c,x-8,69+dy,x-5,75+dy,x+5,75+dy,x+8,69+dy,2.4f,eye);
             } else {
-                oval(c,x,68+dy,21,17,eye);
-                float px = x + 5*lookX*glance;
-                float py = 68 + dy + 3*lookY*glance;
-                oval(c,px,py,9,12,0x282136);
-                oval(c,px-2,py-3,3,3,0xffffee);
+                float horizontal = lookX*glance;
+                float vertical = lookY*glance;
+                oval(c,x+2*horizontal,68+dy+vertical,21,17,eye);
+                float px = x + 7.5f*horizontal;
+                float py = 68 + dy + 5*vertical;
+                oval(c,px,py,8,10,0x282136);
+                oval(c,px-1.6f,py-2.5f,3,3,0xffffee);
             }
             oval(c,x+5*dir,82+dy,12,6,0xd992a6);
             line(c,x+11*dir,79+dy,x+24*dir,76+dy,1.3f,0xa48ca4);
