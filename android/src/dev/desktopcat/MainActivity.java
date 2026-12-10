@@ -2,11 +2,14 @@ package dev.desktopcat;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -19,11 +22,15 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout content;
+    private static final int NONE = 0, WAIT_TYPING = 1, WAIT_OVERLAY = 2, WAIT_OVERLAY_ONLY = 3;
     private CatView preview;
+    private TextView setupStatus;
+    private int setupStep;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = CatView.prefs(this);
+        setupStep = state == null ? NONE : state.getInt("setupStep",NONE);
         ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -39,7 +46,10 @@ public final class MainActivity extends Activity {
         preview = new CatView(this,true);
         preview.setOnClickListener(v -> preview.pet());
         content.addView(preview,new LinearLayout.LayoutParams(-1,dp(168)));
-        text("Кот повторяет нажатия на своей клавиатуре. Чтобы он печатал вместе с вами в других приложениях, включите и выберите «Клавиатуру кота».");
+        setupStatus = text("");
+        button("Настроить мою клавиатуру",this::setup);
+        button("Доступ запрещён",this::explainRestrictedSettings);
+        text("Для подсветки конкретных букв можно выбрать «Клавиатуру кота».");
         button("Включить клавиатуру",() -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         button("Выбрать клавиатуру",() -> getSystemService(InputMethodManager.class).showInputMethodPicker());
         EditText tryTyping = new EditText(this);
@@ -60,13 +70,79 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        boolean typing = typingEnabled();
+        boolean overlay = Settings.canDrawOverlays(this);
+        showSetupStatus(typing,overlay);
+        setupStatus.postDelayed(() -> showSetupStatus(typingEnabled(),Settings.canDrawOverlays(this)),700);
+
+        int returnedFrom = setupStep;
+        setupStep = NONE;
+        if (returnedFrom == WAIT_TYPING && typing && !overlay) {
+            requestOverlay(WAIT_OVERLAY);
+        } else if (overlay && (returnedFrom == WAIT_OVERLAY_ONLY ||
+            (typing && (returnedFrom == WAIT_TYPING || returnedFrom == WAIT_OVERLAY)))) {
+            showCat();
+        }
+    }
+
+    private void showSetupStatus(boolean typing,boolean overlay) {
+        setupStatus.setText("Реакция на набор: " + (typing ? "включена" : "выключена")
+            + "\nПоказ поверх приложений: " + (overlay ? "разрешён" : "не разрешён"));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("setupStep",setupStep);
+    }
+
+    private boolean typingEnabled() {
+        ComponentName service = new ComponentName(this,TypingAccessibilityService.class);
+        AccessibilityManager manager = getSystemService(AccessibilityManager.class);
+        for (AccessibilityServiceInfo info : manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (service.equals(ComponentName.unflattenFromString(info.getId()))) return true;
+        }
+        return false;
+    }
+
+    private void setup() {
+        if (!typingEnabled()) {
+            new AlertDialog.Builder(this)
+                .setTitle("Реакция на набор")
+                .setMessage("Включите «Кот — реакция на набор» в специальных возможностях и вернитесь сюда. Кот получает сигнал об изменении поля. Набранный текст не читается и не сохраняется.")
+                .setPositiveButton("Открыть настройки",(dialog,which) -> {
+                    setupStep = WAIT_TYPING;
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                })
+                .setNeutralButton("Доступ запрещён",(dialog,which) -> explainRestrictedSettings())
+                .setNegativeButton(android.R.string.cancel,null)
+                .show();
+        } else if (!Settings.canDrawOverlays(this)) {
+            requestOverlay(WAIT_OVERLAY);
+        } else {
+            showCat();
+        }
+    }
+
+    private void explainRestrictedSettings() {
+        new AlertDialog.Builder(this)
+            .setTitle("Ограниченные настройки Android")
+            .setMessage("В сведениях о приложении откройте меню ⋮ и выберите «Разрешить ограниченные настройки». Затем снова откройте специальные возможности и включите «Кот — реакция на набор».")
+            .setPositiveButton("О приложении",(dialog,which) -> startActivity(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))))
+            .setNegativeButton(android.R.string.cancel,null)
+            .show();
+    }
+
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
 
-    private void text(String value) {
+    private TextView text(String value) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(15);
         content.addView(view);
+        return view;
     }
 
     private void button(String text,Runnable action) {
@@ -99,12 +175,18 @@ public final class MainActivity extends Activity {
     }
 
     private void overlay() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
-            Toast.makeText(this,"Разрешите показ поверх приложений и нажмите кнопку ещё раз",Toast.LENGTH_LONG).show();
-            return;
-        }
+        if (Settings.canDrawOverlays(this)) showCat();
+        else requestOverlay(WAIT_OVERLAY_ONLY);
+    }
+
+    private void requestOverlay(int step) {
+        setupStep = step;
+        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+        Toast.makeText(this,"Разрешите показ поверх приложений и вернитесь к коту",Toast.LENGTH_LONG).show();
+    }
+
+    private void showCat() {
+        showSetupStatus(typingEnabled(),true);
         startForegroundService(new Intent(this,OverlayService.class));
     }
 }
-

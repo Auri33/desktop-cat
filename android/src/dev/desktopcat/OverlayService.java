@@ -70,6 +70,9 @@ public final class OverlayService extends Service {
         pet.setOnTouchListener((view,event) -> {
             switch(event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (view.getWidth() > 0 && view.getHeight() > 0) {
+                        CatView.look(2*event.getX()/view.getWidth()-1,2*event.getY()/view.getHeight()-0.7f);
+                    }
                     downX = event.getRawX();
                     downY = event.getRawY();
                     baseX = params.x;

@@ -24,7 +24,9 @@ final class CatView extends View {
     private static boolean right;
     private static boolean russian = true;
     private static boolean symbols;
-    private static boolean protectedField;
+    private static boolean protectedField, externalProtected, ownKeyboard;
+    private static float lookX, lookY;
+    private static long looked;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private long petted;
@@ -48,14 +50,33 @@ final class CatView extends View {
         active = 0;
     }
 
-    static void privacy(boolean hide) {
+    static void keyboardPrivacy(boolean visible,boolean hide) {
+        ownKeyboard = visible;
         protectedField = hide;
         active = 0;
+        typed = 0;
+    }
+
+    static void externalInput(boolean password,boolean changed) {
+        externalProtected = password;
+        if (ownKeyboard) return;
+        if (password || !changed) {
+            active = 0;
+            typed = 0;
+        } else {
+            key('\0');
+        }
+    }
+
+    static void look(float x,float y) {
+        lookX = Math.max(-1,Math.min(1,x));
+        lookY = Math.max(-1,Math.min(1,y));
+        looked = activity = SystemClock.uptimeMillis();
     }
 
     static void key(char ch) {
         activity = SystemClock.uptimeMillis();
-        if (protectedField) return;
+        if (ownKeyboard ? protectedField : externalProtected) return;
         typed = activity;
         active = Character.toUpperCase(ch);
         right = !right;
@@ -97,10 +118,11 @@ final class CatView extends View {
         long now = SystemClock.uptimeMillis();
         float t = (now % 600_000) / 1000f;
         boolean sleep = now-activity > 35_000;
+        float glance = Math.max(0,Math.min(1,(680-(now-looked))/340f));
         boolean pet = now-petted < 650;
-        boolean privateMode = protectedField || prefs.getBoolean("privacy",false);
+        boolean privateMode = (ownKeyboard ? protectedField : externalProtected) || prefs.getBoolean("privacy",false);
         if (now-typed > 245 || privateMode) active = 0;
-        float reach = active == 0 ? 0f : (float)Math.sqrt(Math.max(0, 1-(now-typed)/245f));
+        float reach = privateMode || typed == 0 ? 0f : (float)Math.sqrt(Math.max(0, 1-(now-typed)/245f));
         final float side = Math.min(getWidth(), getHeight());
         if (petBackground && prefs.getBoolean("green",false)) c.drawColor(0xff00ff00);
         c.save();
@@ -136,8 +158,10 @@ final class CatView extends View {
                 curve(c,x-8,69+dy,x-5,75+dy,x+5,75+dy,x+8,69+dy,2.4f,eye);
             } else {
                 oval(c,x,68+dy,21,17,eye);
-                oval(c,x+2*dir,69+dy,9,13,0x282136);
-                oval(c,x-1+2*dir,66+dy,3,3,0xffffee);
+                float px = x + 5*lookX*glance;
+                float py = 68 + dy + 3*lookY*glance;
+                oval(c,px,py,9,12,0x282136);
+                oval(c,px-2,py-3,3,3,0xffffee);
             }
             oval(c,x+5*dir,82+dy,12,6,0xd992a6);
             line(c,x+11*dir,79+dy,x+24*dir,76+dy,1.3f,0xa48ca4);
@@ -206,5 +230,3 @@ final class CatView extends View {
         if (isShown()) postInvalidateDelayed(sleep ? 100 : 40);
     }
 }
-
-

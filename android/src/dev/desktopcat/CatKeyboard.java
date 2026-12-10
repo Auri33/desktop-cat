@@ -1,11 +1,16 @@
 package dev.desktopcat;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.graphics.Color;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -17,20 +22,38 @@ import java.util.Locale;
 public final class CatKeyboard extends InputMethodService {
     private static final String[] EN = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
     private static final String[] RU = {"йцукенгшщзхъ", "фывапролджэ", "ячсмитьбюё"};
-    private static final String[] SYMBOLS = {"1234567890", "@#$%&*-+()", ".,!?/:;'=\""};
-    private LinearLayout surface;
-    private CatView cat;
-    private boolean russian, shift, symbols, secret;
+    private static final String[] SYMBOLS = {"@#$%&*-+()", ".,!?/:;'=\"", "_~^<>[]{}"};
+    private static final String[] EMOJI_CATEGORIES = {"😊", "❤️", "🐱", "🎉"};
+    private static final String[][] EMOJI = {
+        {"😀","😃","😄","😁","😆","😂","🤣","😊","🙂","🙃","😉","😍","🥰","😘","😎","🤔","🙄","😴","😭","😅","😇","🤭","🫠","🥹","😱","😤","🤗"},
+        {"❤️","🩷","🧡","💛","💚","💙","💜","🖤","🤍","💔","💕","💖","💗","💞","💌","👍","👎","👏","🙌","🙏","👋","🤝","💪","👌","✌️","🫶","🤟"},
+        {"🐱","😺","😸","😻","😹","😼","🐈","🐈‍⬛","🐶","🐻","🐼","🦊","🐰","🐭","🦉","🐸","🐥","🦋","🐝","🌷","🌻","🍀","🌈","🌙","⭐","☀️","🌿"},
+        {"🎉","🎊","🎁","🎂","🎈","✨","💫","🔥","💯","✅","❌","📌","💡","📷","🎶","☕","🍕","🍔","🍟","🍦","🍓","🍰","🍵","🥳","🏆","🎮","🚀"}
+    };
+    private static final int PANEL = 0xffe6e3ef;
+    private static final int KEY = 0xfffffcff;
+    private static final int ACTION = 0xffd5cfe7;
+    private static final int ACCENT = 0xffcae8dc;
+    private LinearLayout surface, controls;
+    private boolean russian, shift, symbols, emoji, secret;
+    private int category;
+    private final int[] location = new int[2];
 
     @Override public boolean onEvaluateFullscreenMode() { return false; }
 
     @Override public View onCreateInputView() {
-        SharedPreferences prefs = CatView.prefs(this);
-        russian = prefs.getBoolean("russian",true);
+        russian = CatView.prefs(this).getBoolean("russian",true);
         surface = new LinearLayout(this);
         surface.setOrientation(LinearLayout.VERTICAL);
-        surface.setPadding(dp(3),0,dp(3),dp(4));
-        surface.setBackgroundColor(0xfff3ece7);
+        surface.setBackgroundColor(PANEL);
+        CatView cat = new CatView(this,true);
+        surface.addView(cat,new LinearLayout.LayoutParams(-1,dp(wide() ? 56 : 104)));
+        cat.setOnTouchListener((v,event) -> gaze(v,event));
+        cat.setOnClickListener(v -> cat.pet());
+        controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setPadding(dp(3),0,dp(3),dp(4));
+        surface.addView(controls,new LinearLayout.LayoutParams(-1,-2));
         render();
         return surface;
     }
@@ -43,94 +66,172 @@ public final class CatKeyboard extends InputMethodService {
             || variant == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             || variant == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
             || (type == InputType.TYPE_CLASS_NUMBER && variant == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        CatView.privacy(secret);
+        CatView.keyboardPrivacy(true,secret);
         symbols = type == InputType.TYPE_CLASS_NUMBER || type == InputType.TYPE_CLASS_PHONE;
+        emoji = false;
         shift = false;
-        if (surface != null) render();
+        if (controls != null) render();
     }
 
     @Override public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
         secret = false;
-        CatView.privacy(false);
+        CatView.keyboardPrivacy(false,false);
     }
 
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private boolean wide() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private void render() {
-        surface.removeAllViews();
+        controls.removeAllViews();
         CatView.layout(russian,symbols);
-        cat = new CatView(this,true);
-        int height = getResources().getConfiguration().orientation == 2 ? 68 : 120;
-        surface.addView(cat,new LinearLayout.LayoutParams(-1,dp(height)));
-        cat.setOnClickListener(v -> cat.pet());
-        for (String text : symbols ? SYMBOLS : russian ? RU : EN) {
-            LinearLayout row = row();
-            for (int i=0; i<text.length(); i++) {
-                String letter = text.substring(i,i+1);
-                if (shift) letter = letter.toUpperCase(Locale.ROOT);
-                final String value = letter;
-                button(row,value,1,() -> type(value));
+        LinearLayout toolbar = row(wide() ? 30 : 36);
+        key(toolbar,emoji ? "АБВ" : "☺","Эмодзи",1,emoji ? ACCENT : ACTION,18,() -> { emoji=!emoji; render(); });
+        key(toolbar,russian ? "RU" : "EN","Сменить раскладку",1,ACTION,14,this::language);
+        key(toolbar,"Вставить","Вставить из буфера",1.5f,ACTION,14,this::paste);
+        toolbar.getChildAt(2).setEnabled(!secret);
+        key(toolbar,"⚙","Настройки кота",1,ACTION,18,() ->
+            startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        key(toolbar,"⋯","Выбрать клавиатуру",1,ACTION,20,() ->
+            getSystemService(InputMethodManager.class).showInputMethodPicker());
+
+        int height = wide() ? 35 : 46;
+        if (emoji) {
+            renderEmoji(height);
+        } else {
+            addCharacters(row(wide() ? 32 : 39),"1234567890",false);
+            String[] letters = symbols ? SYMBOLS : russian ? RU : EN;
+            for (int i=0; i<letters.length; i++) {
+                LinearLayout keys = row(height);
+                if (i == 1 && !symbols && !russian) keys.setPadding(dp(16),0,dp(16),0);
+                if (i == 2 && !symbols) {
+                    key(keys,"⇧","Верхний регистр",1.15f,shift ? ACCENT : ACTION,21,() -> { shift=!shift; render(); });
+                }
+                addCharacters(keys,letters[i],shift && !symbols);
+                if (i == 2) key(keys,"⌫","Удалить",1.15f,ACTION,19,this::backspace);
             }
         }
-        LinearLayout row = row();
-        button(row,symbols ? "АБВ" : "123",1,() -> { symbols=!symbols; render(); });
-        button(row,shift ? "⇧●" : "⇧",0.85f,() -> { shift=!shift; render(); });
-        button(row,russian ? "RU" : "EN",0.85f,() -> {
-            russian=!russian;
-            CatView.prefs(this).edit().putBoolean("russian",russian).apply();
+
+        LinearLayout bottom = row(height);
+        key(bottom,symbols || emoji ? "АБВ" : "!#1","Буквы или символы",1.25f,ACTION,16,() -> {
+            symbols = !emoji && !symbols;
+            emoji = false;
+            shift = false;
             render();
         });
-        button(row,"Пробел",2.5f,() -> type(" "));
-        button(row,"⌫",0.95f,this::backspace);
-        button(row,"↵",0.85f,this::enter);
-        button(row,"⋯",0.75f,() -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
+        key(bottom,russian ? "RU" : "EN","Сменить раскладку",1,ACTION,15,this::language);
+        key(bottom,",","Запятая",0.85f,KEY,22,() -> type(","));
+        key(bottom,russian ? "Русский" : "English","Пробел",3.9f,KEY,15,() -> type(" "));
+        key(bottom,".","Точка",0.85f,KEY,22,() -> type("."));
+        key(bottom,"↵","Ввод",1.3f,ACCENT,22,this::enter);
     }
 
-    private LinearLayout row() {
+    private void renderEmoji(int height) {
+        LinearLayout tabs = row(wide() ? 32 : 39);
+        String[] descriptions = {"Лица", "Сердца и жесты", "Животные и природа", "Праздники и предметы"};
+        for (int i=0; i<EMOJI_CATEGORIES.length; i++) {
+            final int choice = i;
+            key(tabs,EMOJI_CATEGORIES[i],descriptions[i],1,category == i ? ACCENT : ACTION,19,
+                () -> { category=choice; render(); });
+        }
+        key(tabs,"⌫","Удалить",1,ACTION,19,this::backspace);
+        for (int r=0; r<3; r++) {
+            LinearLayout keys = row(height);
+            for (int col=0; col<9; col++) {
+                String value = EMOJI[category][r*9+col];
+                key(keys,value,value,1,KEY,21,() -> type(value));
+            }
+        }
+    }
+
+    private void addCharacters(LinearLayout keys,String characters,boolean uppercase) {
+        for (int i=0; i<characters.length(); i++) {
+            String lower = characters.substring(i,i+1);
+            final String value = uppercase ? lower.toUpperCase(Locale.ROOT) : lower;
+            key(keys,value,value,1,KEY,20,() -> type(value));
+        }
+    }
+
+    private void language() {
+        russian=!russian;
+        emoji=false;
+        CatView.prefs(this).edit().putBoolean("russian",russian).apply();
+        render();
+    }
+
+    private LinearLayout row(int height) {
         LinearLayout row = new LinearLayout(this);
-        surface.addView(row,new LinearLayout.LayoutParams(-1,dp(43)));
+        row.setGravity(Gravity.CENTER);
+        controls.addView(row,new LinearLayout.LayoutParams(-1,dp(height)));
         return row;
     }
 
-    private void button(LinearLayout row, String label, float weight, Runnable action) {
+    private void key(LinearLayout row,String label,String description,float weight,int background,int size,Runnable action) {
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setText(label);
-        b.setTextColor(Color.rgb(49,44,65));
-        b.setTextSize(15);
+        b.setContentDescription(description);
+        b.setTextColor(0xff302a42);
+        b.setTextSize(size);
+        b.setSingleLine(true);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
         b.setPadding(0,0,0,0);
+        b.setStateListAnimator(null);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(background);
+        shape.setCornerRadius(dp(9));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x333e2a72),shape,null));
+        b.setOnTouchListener(this::gaze);
         b.setOnClickListener(v -> action.run());
-        row.addView(b,new LinearLayout.LayoutParams(0,-1,weight));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,-1,weight);
+        params.setMargins(dp(2),dp(3),dp(2),dp(3));
+        row.addView(b,params);
+    }
+
+    private boolean gaze(View view,MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !secret && surface.getWidth() > 0) {
+            surface.getLocationOnScreen(location);
+            float x = 2*(event.getRawX()-location[0])/surface.getWidth()-1;
+            float y = 2*(event.getRawY()-location[1])/surface.getHeight()-0.45f;
+            CatView.look(x,y);
+        }
+        return false;
     }
 
     private void type(String text) {
         InputConnection connection = getCurrentInputConnection();
         if (connection == null) return;
-        if (shift) { shift=false; render(); }
-        if (connection.commitText(text,1) && !secret) CatView.key(text.charAt(0));
+        if (shift && !emoji && !symbols && Character.isLetter(text.codePointAt(0))) { shift=false; render(); }
+        if (connection.commitText(text,1) && !secret && text.length() == 1 && !emoji) CatView.key(text.charAt(0));
+    }
+
+    private void paste() {
+        InputConnection connection = getCurrentInputConnection();
+        if (!secret && connection != null) connection.performContextMenuAction(android.R.id.paste);
     }
 
     private void backspace() {
         InputConnection connection = getCurrentInputConnection();
         if (connection == null) return;
-        if (!connection.deleteSurroundingTextInCodePoints(1,0)) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-        if (!secret) CatView.key('\0');
+        if (emoji || (!secret && connection.getSelectedText(0) != null)
+            || !connection.deleteSurroundingTextInCodePoints(1,0)) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+        }
     }
 
     private void enter() {
         if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
-        if (!secret) CatView.key('\0');
     }
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         int ch = event.getUnicodeChar();
-        if (!secret && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) {
-            CatView.key((char)ch);
-        }
+        if (!secret && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) CatView.key((char)ch);
         return super.onKeyDown(keyCode,event);
     }
 }
-
