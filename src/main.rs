@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod art;
+mod speech;
 mod update;
 use std::{
     cell::RefCell,
@@ -62,6 +63,8 @@ struct State {
     green: bool,
     private: bool,
     password_field: bool,
+    speech_enabled: bool,
+    speaker: Option<speech::Speaker>,
     position: Option<(i32, i32)>,
 }
 impl State {
@@ -85,10 +88,16 @@ impl State {
             green: false,
             private: false,
             password_field: false,
+            speech_enabled: false,
+            speaker: None,
             position: None,
         };
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
+                if line == "speech 1" {
+                    s.speech_enabled = true;
+                    continue;
+                }
                 let v: Vec<_> = line
                     .split_whitespace()
                     .map(str::parse::<i32>)
@@ -122,6 +131,20 @@ impl State {
     fn eyes_closed(&self) -> bool {
         self.private || self.password_field
     }
+    fn speak(&mut self, character: char) {
+        let Some((language, name)) = speech::letter_name(character) else {
+            return;
+        };
+        if self.speaker.is_none() {
+            self.speaker = speech::Speaker::start().ok();
+        }
+        if let Some(speaker) = self.speaker.as_mut() {
+            if speaker.say(language, name).is_err() {
+                self.speaker = None;
+            }
+        }
+    }
+
     fn now(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
     }
@@ -137,6 +160,9 @@ impl State {
         for p in std::iter::once(&self.colors).chain(&self.profiles) {
             data.push_str(&p.map(|n| n.to_string()).join(" "));
             data.push('\n');
+        }
+        if self.speech_enabled {
+            data.push_str("speech 1\n");
         }
         if let Some(dir) = path.parent() {
             let _ = fs::create_dir_all(dir);
@@ -311,6 +337,7 @@ unsafe fn menu(hwnd: HWND) {
             submenu(root, profiles, "Сохранённые палитры");
         }
         add(root, 1, "Зелёный фон", s.green);
+        add(root, 4, "Озвучивать буквы (RU / EN)", s.speech_enabled);
         add(root, 2, "Закрыть глаза", s.private);
         AppendMenuW(root, MF_SEPARATOR, 0, null());
         add(root, 3, "Выход", false);
@@ -353,8 +380,19 @@ unsafe fn menu(hwnd: HWND) {
             1 => s.green = !s.green,
             2 => {
                 s.private = !s.private;
+                if s.private {
+                    s.speaker = None;
+                }
                 s.scan = 0;
                 s.typed = -10.;
+            }
+            4 => {
+                s.speech_enabled = !s.speech_enabled;
+                s.speaker = if s.speech_enabled {
+                    speech::Speaker::start().ok()
+                } else {
+                    None
+                };
             }
             10..=12 => s.size = (id - 10) as usize,
             choice if (30..30 + COATS.len() as i32).contains(&choice) => {
@@ -429,6 +467,41 @@ unsafe fn password_field() -> bool {
     name == "edit" || name.starts_with("richedit")
 }
 
+unsafe fn speech_character(scan: u16) -> Option<char> {
+    if scan == 0
+        || [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+            .into_iter()
+            .any(|key| GetAsyncKeyState(key) < 0)
+    {
+        return None;
+    }
+    let foreground = GetForegroundWindow();
+    if foreground.is_null() || GetDesktopWindow() == foreground {
+        return None;
+    }
+    let layout = GetKeyboardLayout(GetWindowThreadProcessId(foreground, null_mut()));
+    let mut keys = [0u8; 256];
+    if GetAsyncKeyState(VK_SHIFT) < 0 {
+        keys[VK_SHIFT as usize] = 0x80;
+    }
+    let mut output = [0u16; 8];
+    let vk = MapVirtualKeyExW(scan as u32, MAPVK_VSC_TO_VK, layout);
+    let count = ToUnicodeEx(
+        vk,
+        scan as u32,
+        keys.as_ptr(),
+        output.as_mut_ptr(),
+        output.len() as i32,
+        4,
+        layout,
+    );
+    if count == 1 {
+        char::from_u32(output[0] as u32)
+    } else {
+        None
+    }
+}
+
 unsafe fn input(l: LPARAM) {
     let mut raw: RAWINPUT = zeroed();
     let mut bytes = size_of::<RAWINPUT>() as u32;
@@ -459,6 +532,13 @@ unsafe fn input(l: LPARAM) {
                 raw.data.keyboard().MakeCode
             };
             s.paw = !s.paw;
+            if s.speech_enabled {
+                if s.eyes_closed() {
+                    s.speaker = None;
+                } else if let Some(character) = speech_character(s.scan) {
+                    s.speak(character);
+                }
+            }
         } else if raw.header.dwType == RIM_TYPEMOUSE {
             let flags = raw.data.mouse().usButtonFlags;
             if flags
