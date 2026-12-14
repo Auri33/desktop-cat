@@ -208,7 +208,7 @@ public final class CatKeyboard extends InputMethodService {
         InputConnection connection = getCurrentInputConnection();
         if (connection == null) return;
         if (shift && !emoji && !symbols && Character.isLetter(text.codePointAt(0))) { shift=false; render(); }
-        if (connection.commitText(text,1) && !secret && text.length() == 1 && !emoji) CatView.key(text.charAt(0));
+        if (connection.commitText(text,1) && !secret && text.length() == 1 && !emoji) CatView.keyboardKey(this,text.charAt(0));
     }
 
     private void paste() {
@@ -231,7 +231,7 @@ public final class CatKeyboard extends InputMethodService {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         int ch = event.getUnicodeChar();
-        if (!secret && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) CatView.key((char)ch);
+        if (!secret && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) CatView.keyboardKey(this,(char)ch);
         return super.onKeyDown(keyCode,event);
     }
 }

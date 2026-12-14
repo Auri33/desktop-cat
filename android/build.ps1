@@ -37,7 +37,7 @@ Remove-Item -LiteralPath $raw,$aligned -ErrorAction SilentlyContinue
 $xml = Get-Content "$source/AndroidManifest.xml" -Raw -Encoding utf8
 $xml.Replace('android:versionCode="1"', "android:versionCode=""$code""").Replace('android:versionName="1.0"', "android:versionName=""$Version""") |
     Set-Content -LiteralPath $manifest -Encoding utf8
-Run-Native "$BuildTools/aapt.exe" @('package','-f','-m','-J',$build,'-M',$manifest,'-S',"$source/res",'-I',$PlatformJar,'-F',$raw)
+Run-Native "$BuildTools/aapt.exe" @('package','-f','-m','-J',$build,'-M',$manifest,'-S',"$source/res",'-A',"$source/../assets",'-0','wav','-I',$PlatformJar,'-F',$raw)
 "package dev.desktopcat; final class ReleaseConfig { static final String REPO = ""$Repository""; }" |
     Set-Content "$build/dev/desktopcat/ReleaseConfig.java" -Encoding ascii
 $sources = @(Get-ChildItem "$source/src","$build/dev" -Recurse -Filter *.java | ForEach-Object FullName)

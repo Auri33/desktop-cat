@@ -117,6 +117,8 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         transform: Transform::from_scale(side / 208., side / 208.),
     };
     let [fur, mark, iris, base, key, mouse] = s.colors;
+    let tree = s.colors[..3] == super::TREE_COAT;
+    let rose = s.colors[..3] == super::ROSE_COAT;
     let reader = s.colors[..3] == super::READER_COAT;
     let trim = if reader {
         0xcc8305
@@ -147,108 +149,116 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
             0.
         };
 
-    let mut tail = PathBuilder::new();
-    tail.move_to(132., 124.);
-    tail.cubic_to(169., 143., 158., 94. + sway, 182., 102. + sway);
-    c.stroke(tail, trim, 16.);
-    let mut tail_tip = PathBuilder::new();
-    tail_tip.move_to(166., 112. + sway * 0.65);
-    tail_tip.quad_to(173., 98. + sway, 182., 102. + sway);
-    c.stroke(tail_tip, mark, 11.);
-    c.oval(103., 112., 83., 76. + breath, fur);
-    c.oval(104., 121., 52., 49., mix(fur, mark, 0.5));
-    c.oval(76., 138., 31., 18., trim);
-    c.oval(128., 138., 31., 18., trim);
+    if tree {
+        draw_tree(&mut c, typing || click, s.tree_phase);
+    } else {
+        let mut tail = PathBuilder::new();
+        tail.move_to(132., 124.);
+        tail.cubic_to(169., 143., 158., 94. + sway, 182., 102. + sway);
+        c.stroke(tail, trim, 16.);
+        let mut tail_tip = PathBuilder::new();
+        tail_tip.move_to(166., 112. + sway * 0.65);
+        tail_tip.quad_to(173., 98. + sway, 182., 102. + sway);
+        c.stroke(tail_tip, mark, 11.);
+        c.oval(103., 112., 83., 76. + breath, fur);
+        c.oval(104., 121., 52., 49., mix(fur, mark, 0.5));
+        c.oval(76., 138., 31., 18., trim);
+        c.oval(128., 138., 31., 18., trim);
 
-    for (x, tip, dir) in [(76., 60., 1.), (124., 140., -1.)] {
-        let mut ear = PathBuilder::new();
-        ear.move_to(x + dir * 11., head_y - 20.);
-        ear.quad_to(tip, head_y - 56., tip - 5. * dir, head_y - 38.);
-        ear.quad_to(tip - 9. * dir, head_y - 24., x - dir * 13., head_y - 6.);
-        ear.close();
-        c.path(ear, fur);
-        let mut inside = PathBuilder::new();
-        inside.move_to(tip, head_y - 28.);
-        inside.quad_to(tip + dir * 2., head_y - 46., tip + dir * 13., head_y - 27.);
-        inside.close();
-        c.path(inside, mix(fur, 0xf0a0a9, 0.75));
-    }
-    c.oval(100., head_y, 83., 63., fur);
-    for (x, width, length) in [(89., 8., 12.), (100., 9., 17.), (111., 8., 12.)] {
-        c.oval(x, head_y - 26., width, length, mark);
-    }
-    for (x, dir) in [(81., -1.), (119., 1.)] {
-        c.oval(
-            x + 5. * dir,
-            head_y + 13.,
-            15.,
-            7.,
-            mix(mark, 0xefadc0, 0.45),
+        for (x, tip, dir) in [(76., 60., 1.), (124., 140., -1.)] {
+            let mut ear = PathBuilder::new();
+            ear.move_to(x + dir * 11., head_y - 20.);
+            ear.quad_to(tip, head_y - 56., tip - 5. * dir, head_y - 38.);
+            ear.quad_to(tip - 9. * dir, head_y - 24., x - dir * 13., head_y - 6.);
+            ear.close();
+            c.path(ear, fur);
+            let mut inside = PathBuilder::new();
+            inside.move_to(tip, head_y - 28.);
+            inside.quad_to(tip + dir * 2., head_y - 46., tip + dir * 13., head_y - 27.);
+            inside.close();
+            c.path(inside, mix(fur, 0xf0a0a9, 0.75));
+        }
+        c.oval(100., head_y, 83., 63., fur);
+        for (x, width, length) in [(89., 8., 12.), (100., 9., 17.), (111., 8., 12.)] {
+            c.oval(x, head_y - 26., width, length, mark);
+        }
+        for (x, dir) in [(81., -1.), (119., 1.)] {
+            c.oval(
+                x + 5. * dir,
+                head_y + 13.,
+                15.,
+                7.,
+                mix(mark, 0xefadc0, 0.45),
+            );
+            for offset in [-1., 1.] {
+                c.line(
+                    mix(fur, 0xd7b8bd, 0.58),
+                    1.2,
+                    &[
+                        (x + 14. * dir, head_y + 9. + offset * 2.),
+                        (x + 26. * dir, head_y + 10. + offset * 5.),
+                    ],
+                );
+            }
+            if sleep || pet || s.eyes_closed() || time % 5.4 > 5.27 {
+                c.line(
+                    trim,
+                    2.5,
+                    &[
+                        (x - 8., head_y + 1.),
+                        (x - 3., head_y + 4.),
+                        (x + 3., head_y + 4.),
+                        (x + 8., head_y + 1.),
+                    ],
+                );
+            } else {
+                let dx = ((cursor_x - 100.) / 85.).clamp(-1., 1.) * 3.8;
+                let dy = ((cursor_y - head_y) / 95.).clamp(-1., 1.) * 3.;
+                c.oval(x, head_y, 23., 19., trim);
+                c.oval(x, head_y, 19., 16., iris);
+                c.oval(x + dx, head_y + dy, 8., 13., 0x201c2b);
+                c.oval(x + dx - 1.6, head_y + dy - 3., 3.4, 3.4, 0xfff6e8);
+            }
+        }
+        if reader {
+            let frame = 0x30292b;
+            for x in [81., 119.] {
+                let mut lens = PathBuilder::new();
+                lens.push_oval(Rect::from_xywh(x - 15., head_y - 11., 30., 25.).unwrap());
+                c.stroke(lens, frame, 2.8);
+            }
+            let mut bridge = PathBuilder::new();
+            bridge.move_to(96., head_y);
+            bridge.quad_to(100., head_y - 5., 104., head_y);
+            c.stroke(bridge, frame, 2.6);
+            c.line(frame, 2.6, &[(66., head_y), (61., head_y - 3.)]);
+            c.line(frame, 2.6, &[(134., head_y), (139., head_y - 3.)]);
+        }
+        c.oval(100., head_y + 13., 7., 4., 0xe699a5);
+        c.line(
+            trim,
+            1.3,
+            &[
+                (100., head_y + 15.),
+                (100., head_y + 18.),
+                (96., head_y + 20.),
+                (93., head_y + 18.),
+            ],
         );
-        for offset in [-1., 1.] {
-            c.line(
-                mix(fur, 0xd7b8bd, 0.58),
-                1.2,
-                &[
-                    (x + 14. * dir, head_y + 9. + offset * 2.),
-                    (x + 26. * dir, head_y + 10. + offset * 5.),
-                ],
-            );
-        }
-        if sleep || pet || s.eyes_closed() || time % 5.4 > 5.27 {
-            c.line(
-                trim,
-                2.5,
-                &[
-                    (x - 8., head_y + 1.),
-                    (x - 3., head_y + 4.),
-                    (x + 3., head_y + 4.),
-                    (x + 8., head_y + 1.),
-                ],
-            );
-        } else {
-            let dx = ((cursor_x - 100.) / 85.).clamp(-1., 1.) * 3.8;
-            let dy = ((cursor_y - head_y) / 95.).clamp(-1., 1.) * 3.;
-            c.oval(x, head_y, 23., 19., trim);
-            c.oval(x, head_y, 19., 16., iris);
-            c.oval(x + dx, head_y + dy, 8., 13., 0x201c2b);
-            c.oval(x + dx - 1.6, head_y + dy - 3., 3.4, 3.4, 0xfff6e8);
+        c.line(
+            trim,
+            1.3,
+            &[
+                (100., head_y + 18.),
+                (104., head_y + 20.),
+                (107., head_y + 18.),
+            ],
+        );
+
+        if rose {
+            draw_rose(&mut c, head_y + 17.);
         }
     }
-    if reader {
-        let frame = 0x30292b;
-        for x in [81., 119.] {
-            let mut lens = PathBuilder::new();
-            lens.push_oval(Rect::from_xywh(x - 15., head_y - 11., 30., 25.).unwrap());
-            c.stroke(lens, frame, 2.8);
-        }
-        let mut bridge = PathBuilder::new();
-        bridge.move_to(96., head_y);
-        bridge.quad_to(100., head_y - 5., 104., head_y);
-        c.stroke(bridge, frame, 2.6);
-        c.line(frame, 2.6, &[(66., head_y), (61., head_y - 3.)]);
-        c.line(frame, 2.6, &[(134., head_y), (139., head_y - 3.)]);
-    }
-    c.oval(100., head_y + 13., 7., 4., 0xe699a5);
-    c.line(
-        trim,
-        1.3,
-        &[
-            (100., head_y + 15.),
-            (100., head_y + 18.),
-            (96., head_y + 20.),
-            (93., head_y + 18.),
-        ],
-    );
-    c.line(
-        trim,
-        1.3,
-        &[
-            (100., head_y + 18.),
-            (104., head_y + 20.),
-            (107., head_y + 18.),
-        ],
-    );
 
     let mut board = PathBuilder::new();
     board.move_to(48., 146.);
@@ -305,7 +315,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         if scroll { 0xfff0cc } else { 0x443347 },
     );
 
-    for (right, x) in [(false, 78.), (true, 125.)] {
+    for (right, x) in [(false, 78.), (true, 125.)].into_iter().filter(|_| !tree) {
         let (mut end_x, mut end_y) = (x, 135.);
         if (click || scroll) && !right {
             (end_x, end_y) = (23., 155.);
@@ -321,7 +331,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         c.stroke(arm, trim, 17.);
         c.oval(end_x, end_y, 14., 13., mark);
     }
-    if sleep {
+    if sleep && !tree {
         for (x, y, w) in [(144., 46., 5.), (154., 33., 8.)] {
             c.line(
                 0xffca90,
@@ -330,12 +340,109 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
             );
         }
     }
-    if pet {
+    if pet && !tree {
         let y = head_y - 40. + (time * 5.).sin() * 3.;
         let mut heart = PathBuilder::new();
         heart.move_to(98., y);
         heart.cubic_to(84., y - 9., 94., y - 16., 98., y - 10.);
         heart.cubic_to(104., y - 17., 112., y - 8., 98., y);
         c.path(heart, 0xf2819e);
+    }
+}
+
+fn draw_rose(c: &mut Canvas<'_>, mouth: f32) {
+    c.line(
+        0x61915a,
+        2.4,
+        &[(73., mouth + 7.), (104., mouth), (153., mouth + 7.)],
+    );
+    c.oval(136., mouth + 11., 13., 5., 0x5c8953);
+    c.oval(146., mouth + 4., 12., 5., 0x427849);
+    for (x, y, w, h, color) in [
+        (156., 7., 21., 19., 0x8e2639),
+        (151., 4., 12., 13., 0xdb475a),
+        (160., 2., 12., 12., 0xc5354b),
+        (162., 9., 12., 12., 0xe94e67),
+        (155., 7., 10., 9., 0xaf2646),
+        (156., 5., 5., 4., 0xf9768a),
+    ] {
+        c.oval(x, mouth + y, w, h, color);
+    }
+}
+
+fn draw_tree(c: &mut Canvas<'_>, flashing: bool, phase: bool) {
+    c.oval(108., 140., 105., 12., 0x1d4838);
+    c.line(0x966347, 14., &[(108., 125.), (108., 139.)]);
+    for (tip, edge, bottom, width, color) in [
+        (57., 123., 137., 53., 0x226349),
+        (37., 96., 111., 43., 0x347e55),
+        (21., 70., 79., 32., 0x51a76d),
+    ] {
+        let mut branch = PathBuilder::new();
+        branch.move_to(108., tip);
+        branch.quad_to(108. - width * 0.35, edge - 12., 108. - width, edge);
+        branch.quad_to(84., bottom, 108., bottom);
+        branch.quad_to(132., bottom, 108. + width, edge);
+        branch.quad_to(108. + width * 0.35, edge - 12., 108., tip);
+        branch.close();
+        c.path(branch, color);
+    }
+    let mut star = PathBuilder::new();
+    for i in 0..10 {
+        let angle = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.;
+        let radius = if i % 2 == 0 { 13. } else { 6. };
+        let (x, y) = (108. + angle.cos() * radius, 21. + angle.sin() * radius);
+        if i == 0 {
+            star.move_to(x, y);
+        } else {
+            star.line_to(x, y);
+        }
+    }
+    star.close();
+    c.path(star, 0xffcf70);
+    let bulbs = [
+        &[(88., 61.), (101., 65.), (114., 65.), (127., 60.)][..],
+        &[
+            (76., 88.),
+            (91., 93.),
+            (108., 96.),
+            (125., 93.),
+            (139., 88.),
+        ][..],
+        &[
+            (63., 114.),
+            (82., 121.),
+            (100., 125.),
+            (118., 125.),
+            (136., 121.),
+            (151., 115.),
+        ][..],
+    ];
+    let colors = [0xffc85d, 0xff768c, 0x83dcff, 0xdbadff];
+    let mut index = 0;
+    for row in bulbs {
+        c.line(0x193e36, 1.6, row);
+        for &(x, y) in row {
+            let color = colors[index % colors.len()];
+            let lit = flashing && (index % 2 == usize::from(phase));
+            if lit {
+                c.oval(x, y, 13., 13., mix(0x347e55, color, 0.40));
+            }
+            c.oval(
+                x,
+                y,
+                5.7,
+                5.7,
+                if lit {
+                    color
+                } else {
+                    mix(0x294a3d, color, 0.38)
+                },
+            );
+            if lit {
+                c.oval(x - 0.6, y - 0.6, 2.5, 2.5, 0xfff8db);
+            }
+            index += 1;
+        }
     }
 }

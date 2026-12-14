@@ -61,8 +61,15 @@ public final class MainActivity extends Activity {
         button("Скрыть кота поверх приложений",() -> stopService(new Intent(this,OverlayService.class)));
         button("Окрас",() -> options("Окрас",CatView.NAMES,"coat",0,false));
         button("Размер плавающего кота",() -> options("Размер",new String[]{"Мини","Маленький","Большой"},"size",1,true));
-        toggle("Зелёный фон","green");
-        toggle("Отключить анимацию букв","privacy");
+        button("Прозрачность плавающего кота",() -> options("Прозрачность",
+            new String[]{"0 % (непрозрачно)","20 %","40 %","60 %","75 %"},"transparency",0,true));
+        toggle("Мяукать при касании кота","meow_click",true);
+        toggle("Мяукать при наборе","meow_key",false);
+        toggle("Озвучивать буквы (RU / EN)","speak_letters",false);
+        text("Для сторонней клавиатуры на Android 13+ кот запрашивает одну букву перед курсором. Буквы не сохраняются. Нужен установленный голос Android.");
+        LetterSpeech.prepare(this);
+        toggle("Зелёный фон","green",false);
+        toggle("Отключить анимацию букв","privacy",false);
         if (Updates.configured()) {
             Updates updates = new Updates(this);
             button("Проверить обновления",() -> updates.check(true));
@@ -110,7 +117,7 @@ public final class MainActivity extends Activity {
         if (!typingEnabled()) {
             new AlertDialog.Builder(this)
                 .setTitle("Реакция на набор")
-                .setMessage("Включите «Кот — реакция на набор» в специальных возможностях и вернитесь сюда. Кот получает сигнал об изменении поля. Набранный текст не читается и не сохраняется.")
+                .setMessage("Включите «Кот — реакция на набор» в специальных возможностях и вернитесь сюда. Для анимации кот использует сигнал об изменении поля. Если включена озвучка, кот запрашивает одну букву перед курсором и не сохраняет её.")
                 .setPositiveButton("Открыть настройки",(dialog,which) -> {
                     setupStep = WAIT_TYPING;
                     startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
@@ -153,23 +160,25 @@ public final class MainActivity extends Activity {
         content.addView(button);
     }
 
-    private void toggle(String text,String setting) {
+    private void toggle(String text,String setting,boolean defaultValue) {
         Switch toggle = new Switch(this);
         toggle.setText(text);
-        toggle.setChecked(prefs.getBoolean(setting,false));
+        toggle.setChecked(prefs.getBoolean(setting,defaultValue));
         toggle.setOnCheckedChangeListener((b,on) -> {
             prefs.edit().putBoolean(setting,on).apply();
+            if (LetterSpeech.enabled(this)) LetterSpeech.prepare(this);
+            else LetterSpeech.stop();
             preview.invalidate();
         });
         content.addView(toggle);
     }
 
-    private void options(String title,String[] values,String key,int fallback,boolean resize) {
+    private void options(String title,String[] values,String key,int fallback,boolean refreshOverlay) {
         new AlertDialog.Builder(this).setTitle(title)
             .setSingleChoiceItems(values,prefs.getInt(key,fallback),(dialog,selection) -> {
                 prefs.edit().putInt(key,selection).apply();
                 dialog.dismiss();
-                if (resize && OverlayService.visible) startForegroundService(new Intent(this,OverlayService.class));
+                if (refreshOverlay && OverlayService.visible) startForegroundService(new Intent(this,OverlayService.class));
                 preview.invalidate();
             }).setNegativeButton(android.R.string.cancel,null).show();
     }

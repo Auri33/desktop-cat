@@ -10,13 +10,14 @@ final class CatView extends View {
     private static final String[] EN = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
     private static final String[] RU = {"1234567890", "ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮЁ"};
     static final String[] NAMES = {"Уголёк","Янтарь","Рыжик","Калико","Серый с белым","Серебро","Мокко",
-        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках"};
+        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках","Чёрный кот с розой","Ёлка с гирляндой"};
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
         {0x9d816e,0xe9c9ae,0x8cceee},{0x7886a6,0xa9b8d5,0x8ddde8},{0xe6a692,0xffdcbd,0xa0c679},
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
-        {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df}
+        {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df},
+        {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a}
     };
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
@@ -37,6 +38,7 @@ final class CatView extends View {
         super(context);
         prefs = prefs(context);
         this.petBackground = petBackground;
+        Meows.prepare(context);
         setContentDescription("Кот на экране");
     }
 
@@ -53,12 +55,14 @@ final class CatView extends View {
     static void keyboardPrivacy(boolean visible,boolean hide) {
         ownKeyboard = visible;
         protectedField = hide;
+        if (hide) LetterSpeech.stop();
         active = 0;
         typed = 0;
     }
 
-    static void externalInput(boolean password,boolean changed) {
+    static void externalInput(Context context,boolean password,boolean changed) {
         externalProtected = password;
+        if (password) LetterSpeech.stop();
         if (ownKeyboard) return;
         if (password || !changed) {
             active = 0;
@@ -66,6 +70,7 @@ final class CatView extends View {
         } else {
             key('\0');
             look(right ? 0.9f : -0.9f,1f);
+            if (OverlayService.visible) Meows.key(context);
         }
     }
 
@@ -79,7 +84,19 @@ final class CatView extends View {
         looked = activity = SystemClock.uptimeMillis();
     }
 
-    static void key(char ch) {
+    static void keyboardKey(Context context,char ch) {
+        key(ch);
+        if (!protectedField && Character.isLetter(ch)) {
+            Meows.key(context);
+            LetterSpeech.speak(context,ch);
+        }
+    }
+
+    static boolean canSpeakExternal() {
+        return !ownKeyboard && !externalProtected && OverlayService.visible;
+    }
+
+    private static void key(char ch) {
         activity = SystemClock.uptimeMillis();
         if (ownKeyboard ? protectedField : externalProtected) return;
         typed = activity;
@@ -88,6 +105,7 @@ final class CatView extends View {
     }
 
     void pet() {
+        Meows.tap(getContext());
         petted = activity = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -135,60 +153,67 @@ final class CatView extends View {
         c.scale(side/208,side/208);
         int[] coat = COATS[prefs.getInt("coat",0)];
         boolean reader = coat[0] == 0xffd600;
+        boolean rose = coat[0] == 0x252731;
+        boolean tree = coat[0] == 0x246442;
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
-        curve(c,131,125,170,141,157,94+tail,182,105+tail,16,fur);
-        oval(c,181,105+tail,12,12,mark);
-        oval(c,102,111,85,77,fur);
-        oval(c,102,123,53,48,mark);
-        for (int dir : new int[]{-1,1}) {
-            float x = 101 + dir*38;
-            path.reset();
-            path.moveTo(x-dir*22,53+dy);
-            path.quadTo(x+dir*6,7+dy,x+dir*8,34+dy);
-            path.lineTo(x+dir*7,60+dy);
-            path.close();
-            color(fur);
-            c.drawPath(path,p);
-            oval(c,x-dir*2,38+dy,10,16,0xe8a4b4);
-        }
-        oval(c,101,68+dy,85,65,fur);
-        oval(c,92,43+dy,7,10,mark);
-        oval(c,102,42+dy,8,15,mark);
-        oval(c,112,43+dy,7,10,mark);
-        for (int dir : new int[]{-1,1}) {
-            float x = 101 + dir*19;
-            if (sleep || pet || privateMode || t%5.4f > 5.26f) {
-                curve(c,x-8,69+dy,x-5,75+dy,x+5,75+dy,x+8,69+dy,2.4f,eye);
-            } else {
-                float horizontal = lookX*glance;
-                float vertical = lookY*glance;
-                oval(c,x+2*horizontal,68+dy+vertical,21,17,eye);
-                float px = x + 7.5f*horizontal;
-                float py = 68 + dy + 5*vertical;
-                oval(c,px,py,8,10,0x282136);
-                oval(c,px-1.6f,py-2.5f,3,3,0xffffee);
+        if (tree) {
+            drawTree(c,reach>0,right);
+        } else {
+            curve(c,131,125,170,141,157,94+tail,182,105+tail,16,fur);
+            oval(c,181,105+tail,12,12,mark);
+            oval(c,102,111,85,77,fur);
+            oval(c,102,123,53,48,mark);
+            for (int dir : new int[]{-1,1}) {
+                float x = 101 + dir*38;
+                path.reset();
+                path.moveTo(x-dir*22,53+dy);
+                path.quadTo(x+dir*6,7+dy,x+dir*8,34+dy);
+                path.lineTo(x+dir*7,60+dy);
+                path.close();
+                color(fur);
+                c.drawPath(path,p);
+                oval(c,x-dir*2,38+dy,10,16,0xe8a4b4);
             }
-            oval(c,x+5*dir,82+dy,12,6,0xd992a6);
-            line(c,x+11*dir,79+dy,x+24*dir,76+dy,1.3f,0xa48ca4);
-            line(c,x+11*dir,82+dy,x+24*dir,84+dy,1.3f,0xa48ca4);
+            oval(c,101,68+dy,85,65,fur);
+            oval(c,92,43+dy,7,10,mark);
+            oval(c,102,42+dy,8,15,mark);
+            oval(c,112,43+dy,7,10,mark);
+            for (int dir : new int[]{-1,1}) {
+                float x = 101 + dir*19;
+                if (sleep || pet || privateMode || t%5.4f > 5.26f) {
+                    curve(c,x-8,69+dy,x-5,75+dy,x+5,75+dy,x+8,69+dy,2.4f,eye);
+                } else {
+                    float horizontal = lookX*glance;
+                    float vertical = lookY*glance;
+                    oval(c,x+2*horizontal,68+dy+vertical,21,17,eye);
+                    float px = x + 7.5f*horizontal;
+                    float py = 68 + dy + 5*vertical;
+                    oval(c,px,py,8,10,0x282136);
+                    oval(c,px-1.6f,py-2.5f,3,3,0xffffee);
+                }
+                oval(c,x+5*dir,82+dy,12,6,0xd992a6);
+                line(c,x+11*dir,79+dy,x+24*dir,76+dy,1.3f,0xa48ca4);
+                line(c,x+11*dir,82+dy,x+24*dir,84+dy,1.3f,0xa48ca4);
+            }
+            if (reader) {
+                int frame = 0x30292b;
+                color(frame);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2.8f);
+                c.drawOval(67,57+dy,97,82+dy,p);
+                c.drawOval(105,57+dy,135,82+dy,p);
+                p.setStyle(Paint.Style.FILL);
+                curve(c,97,68+dy,99,64+dy,103,64+dy,105,68+dy,2.6f,frame);
+                line(c,67,68+dy,62,65+dy,2.6f,frame);
+                line(c,135,68+dy,140,65+dy,2.6f,frame);
+            }
+            oval(c,101,80+dy,7,4,reader ? 0x9b591a : 0xf3a4b0);
+            curve(c,94,87+dy,97,90+dy,98,87+dy,101,85+dy,1.4f,0xa48ca4);
+            curve(c,101,85+dy,104,89+dy,106,89+dy,108,87+dy,1.4f,0xa48ca4);
+            if (rose) drawRose(c,85+dy);
         }
-        if (reader) {
-            int frame = 0x30292b;
-            color(frame);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(2.8f);
-            c.drawOval(67,57+dy,97,82+dy,p);
-            c.drawOval(105,57+dy,135,82+dy,p);
-            p.setStyle(Paint.Style.FILL);
-            curve(c,97,68+dy,99,64+dy,103,64+dy,105,68+dy,2.6f,frame);
-            line(c,67,68+dy,62,65+dy,2.6f,frame);
-            line(c,135,68+dy,140,65+dy,2.6f,frame);
-        }
-        oval(c,101,80+dy,7,4,reader ? 0x9b591a : 0xf3a4b0);
-        curve(c,94,87+dy,97,90+dy,98,87+dy,101,85+dy,1.4f,0xa48ca4);
-        curve(c,101,85+dy,104,89+dy,106,89+dy,108,87+dy,1.4f,0xa48ca4);
         color(0x363049);
         c.drawRoundRect(13,145,195,198,8,8,p);
         float keyX = right ? 130 : 75;
@@ -214,6 +239,7 @@ final class CatView extends View {
         c.drawRoundRect(72,187,136,194,1,1,p);
         if (active == ' ') { keyX = 104; keyY = 191; }
         for (int dir : new int[]{-1,1}) {
+            if (tree) break;
             float x = 101+dir*23, y = 134;
             boolean tapped = (dir == 1) == right && reach > 0;
             float endX = tapped ? x+(keyX-x)*reach : x;
@@ -222,11 +248,11 @@ final class CatView extends View {
             oval(c,endX,endY,13,11,mark);
         }
         p.setTextAlign(Paint.Align.CENTER);
-        if (pet) {
+        if (pet && !tree) {
             color(0xef88a4);
             p.setTextSize(17);
             c.drawText("♥",102,21,p);
-        } else if (sleep) {
+        } else if (sleep && !tree) {
             color(0xa185bf);
             p.setTextSize(13);
             c.drawText("z",150,43,p);
@@ -235,5 +261,75 @@ final class CatView extends View {
         }
         c.restore();
         if (isShown()) postInvalidateDelayed(sleep ? 100 : 40);
+    }
+    private static final float[][] BULBS = {
+        {88,61,101,65,114,65,127,60},
+        {76,88,91,93,108,96,125,93,139,88},
+        {63,114,82,121,100,125,118,125,136,121,151,115}
+    };
+    private static final int[] BULB_COLORS = {0xffc85d,0xff768c,0x83dcff,0xdbadff};
+    private static final int[] DIM_BULB_COLORS = {0x8c7847,0x80566a,0x4b7986,0x745d82};
+
+    private void drawTree(Canvas c,boolean flashing,boolean phase) {
+        oval(c,108,140,105,12,0x1d4838);
+        line(c,108,125,108,139,14,0x966347);
+        branch(c,57,123,137,53,0x226349);
+        branch(c,37,96,111,43,0x347e55);
+        branch(c,21,70,79,32,0x51a76d);
+
+        path.reset();
+        for (int i=0; i<10; i++) {
+            double angle = -Math.PI/2+i*Math.PI/5;
+            float radius = i%2 == 0 ? 13 : 6;
+            float x = 108+(float)Math.cos(angle)*radius;
+            float y = 21+(float)Math.sin(angle)*radius;
+            if (i == 0) path.moveTo(x,y);
+            else path.lineTo(x,y);
+        }
+        path.close();
+        color(0xffcf70);
+        c.drawPath(path,p);
+
+        int index = 0;
+        for (float[] row : BULBS) {
+            for (int i=2; i<row.length; i+=2) {
+                line(c,row[i-2],row[i-1],row[i],row[i+1],1.6f,0x193e36);
+            }
+            for (int i=0; i<row.length; i+=2) {
+                float x = row[i], y = row[i+1];
+                int palette = index%BULB_COLORS.length;
+                int bulb = BULB_COLORS[palette];
+                boolean lit = flashing && (index%2 != 0) == phase;
+                if (lit) oval(c,x,y,13,13,DIM_BULB_COLORS[palette]);
+                oval(c,x,y,5.7f,5.7f,lit ? bulb : DIM_BULB_COLORS[palette]);
+                if (lit) oval(c,x-0.6f,y-0.6f,2.5f,2.5f,0xfff8db);
+                index++;
+            }
+        }
+    }
+
+    private void branch(Canvas c,float tip,float edge,float bottom,float width,int rgb) {
+        path.reset();
+        path.moveTo(108,tip);
+        path.quadTo(108-width*0.35f,edge-12,108-width,edge);
+        path.quadTo(84,bottom,108,bottom);
+        path.quadTo(132,bottom,108+width,edge);
+        path.quadTo(108+width*0.35f,edge-12,108,tip);
+        path.close();
+        color(rgb);
+        c.drawPath(path,p);
+    }
+
+    private void drawRose(Canvas c,float mouth) {
+        line(c,73,mouth+7,104,mouth,2.4f,0x61915a);
+        line(c,104,mouth,153,mouth+7,2.4f,0x61915a);
+        oval(c,136,mouth+11,13,5,0x5c8953);
+        oval(c,146,mouth+4,12,5,0x427849);
+        oval(c,156,mouth+7,21,19,0x8e2639);
+        oval(c,151,mouth+4,12,13,0xdb475a);
+        oval(c,160,mouth+2,12,12,0xc5354b);
+        oval(c,162,mouth+9,12,12,0xe94e67);
+        oval(c,155,mouth+7,10,9,0xaf2646);
+        oval(c,156,mouth+5,5,4,0xf9768a);
     }
 }

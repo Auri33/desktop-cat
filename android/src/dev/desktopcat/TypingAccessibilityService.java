@@ -5,7 +5,10 @@ import android.accessibilityservice.InputMethod;
 import android.annotation.TargetApi;
 import android.text.InputType;
 import android.view.inputmethod.EditorInfo;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.view.inputmethod.SurroundingText;
 import android.view.accessibility.AccessibilityEvent;
 
 public final class TypingAccessibilityService extends AccessibilityService {
@@ -25,14 +28,14 @@ public final class TypingAccessibilityService extends AccessibilityService {
                 break;
             case AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED:
                 lastTextChange = SystemClock.uptimeMillis();
-                CatView.externalInput(passwordEditor || event.isPassword(),true);
+                CatView.externalInput(TypingAccessibilityService.this,passwordEditor || event.isPassword(),true);
                 break;
             case AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED:
                 selectionChanged(event);
                 break;
             case AccessibilityEvent.TYPE_VIEW_FOCUSED:
                 resetSelection();
-                CatView.externalInput(passwordEditor || event.isPassword(),false);
+                CatView.externalInput(TypingAccessibilityService.this,passwordEditor || event.isPassword(),false);
                 break;
             default:
                 break;
@@ -42,7 +45,7 @@ public final class TypingAccessibilityService extends AccessibilityService {
     private void selectionChanged(AccessibilityEvent event) {
         if (passwordEditor || event.isPassword()) {
             resetSelection();
-            CatView.externalInput(true,false);
+            CatView.externalInput(TypingAccessibilityService.this,true,false);
             return;
         }
         int position = event.getFromIndex();
@@ -59,13 +62,48 @@ public final class TypingAccessibilityService extends AccessibilityService {
         selectionLength = length;
         caret = position;
         if (changed && SystemClock.uptimeMillis()-lastTextChange >= TEXT_EVENT_GRACE_MS) {
-            CatView.externalInput(false,true);
+            CatView.externalInput(TypingAccessibilityService.this,false,true);
         }
     }
 
     @TargetApi(33)
     @Override public InputMethod onCreateInputMethod() {
         return new InputMethod(this) {
+            private final Handler main = new Handler(Looper.getMainLooper());
+            private boolean mayReadLetter, readingLetter;
+            private int editorGeneration;
+            private int latestCaret;
+
+            private void readLetter(int position) {
+                if (readingLetter || !mayReadLetter || !CatView.canSpeakExternal()
+                    || !LetterSpeech.enabled(TypingAccessibilityService.this)) return;
+                AccessibilityInputConnection connection = getCurrentInputConnection();
+                if (connection == null) return;
+                readingLetter = true;
+                int generation = editorGeneration;
+                new Thread(() -> {
+                    char letter = 0;
+                    try {
+                        SurroundingText text = connection.getSurroundingText(1,0,0);
+                        if (text != null && text.getOffset() >= 0 && text.getSelectionStart() == 1
+                            && text.getSelectionEnd() == 1 && text.getText().length() == 1
+                            && text.getOffset()+1 == position) {
+                            letter = text.getText().charAt(0);
+                        }
+                    } catch (RuntimeException ignored) {
+                        // The editor can disconnect while a selection update is in flight.
+                    } finally {
+                        final char result = letter;
+                        main.post(() -> {
+                            readingLetter = false;
+                            if (result != 0 && editorGeneration == generation && latestCaret == position &&
+                                mayReadLetter && CatView.canSpeakExternal()) {
+                                LetterSpeech.speak(TypingAccessibilityService.this,result);
+                            }
+                        });
+                    }
+                },"desktop-cat-letter").start();
+            }
             @Override public void onStartInput(EditorInfo editor,boolean restarting) {
                 super.onStartInput(editor,restarting);
                 int type = editor.inputType & InputType.TYPE_MASK_CLASS;
@@ -75,23 +113,32 @@ public final class TypingAccessibilityService extends AccessibilityService {
                     variant == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
                     variant == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
                     (type == InputType.TYPE_CLASS_NUMBER && variant == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                editorGeneration++;
+                mayReadLetter = !passwordEditor && type == InputType.TYPE_CLASS_TEXT
+                    && (editor.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
                 resetSelection();
-                CatView.externalInput(passwordEditor,false);
+                CatView.externalInput(TypingAccessibilityService.this,passwordEditor,false);
             }
 
             @Override public void onUpdateSelection(int oldStart,int oldEnd,int start,int end,
                 int composingStart,int composingEnd) {
+                latestCaret = start;
+                if (oldStart >= 0 && oldStart == oldEnd && start == end && start == oldStart+1) {
+                    readLetter(start);
+                }
                 if (!passwordEditor && start >= 0 && start == end && start != oldStart &&
                     SystemClock.uptimeMillis()-lastTextChange >= TEXT_EVENT_GRACE_MS) {
-                    CatView.externalInput(false,true);
+                    CatView.externalInput(TypingAccessibilityService.this,false,true);
                 }
             }
 
             @Override public void onFinishInput() {
                 super.onFinishInput();
+                editorGeneration++;
+                mayReadLetter = false;
                 passwordEditor = false;
                 resetSelection();
-                CatView.externalInput(false,false);
+                CatView.externalInput(TypingAccessibilityService.this,false,false);
             }
         };
     }
@@ -102,7 +149,7 @@ public final class TypingAccessibilityService extends AccessibilityService {
 
     @Override public void onInterrupt() {
         resetSelection();
-        CatView.externalInput(false,false);
+        CatView.externalInput(TypingAccessibilityService.this,false,false);
     }
 
     @Override public void onDestroy() {

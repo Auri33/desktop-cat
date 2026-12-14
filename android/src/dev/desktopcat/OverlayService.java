@@ -15,6 +15,7 @@ import android.view.WindowManager;
 
 public final class OverlayService extends Service {
     private static final String CHANNEL = "desktop_cat";
+    private static final float[] OPACITY = {1f,0.8f,0.6f,0.4f,0.25f};
     static boolean visible;
     private WindowManager windows;
     private WindowManager.LayoutParams params;
@@ -53,7 +54,10 @@ public final class OverlayService extends Service {
     private void show() {
         int[] sizes = {84,128,184};
         int size = Math.round(sizes[CatView.prefs(this).getInt("size",1)]*getResources().getDisplayMetrics().density);
+        int transparency = CatView.prefs(this).getInt("transparency",0);
+        float alpha = OPACITY[Math.max(0,Math.min(transparency,OPACITY.length-1))];
         if (pet != null) {
+            params.alpha = alpha;
             params.width = params.height = size;
             move(params.x,params.y);
             return;
@@ -62,6 +66,7 @@ public final class OverlayService extends Service {
         params = new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
+        params.alpha = alpha;
         params.gravity = Gravity.TOP | Gravity.LEFT;
         params.x = Math.max(0,getResources().getDisplayMetrics().widthPixels-size-12);
         params.y = getResources().getDisplayMetrics().heightPixels/4;

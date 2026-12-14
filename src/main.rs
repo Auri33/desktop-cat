@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod art;
+mod sound;
 mod speech;
 mod update;
 use std::{
@@ -19,10 +20,13 @@ use winapi::{
 
 const HORIZONTAL_WHEEL: u16 = 0x0800;
 const SIZES: [i32; 3] = [112, 208, 320];
+const TRANSPARENCIES: [u8; 5] = [0, 20, 40, 60, 75];
 type Palette = [u32; 6];
 const DESK: [u32; 3] = [0x363049, 0xffecd4, 0xf9aa77];
 const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
-const COATS: [(&str, u32, u32, u32); 16] = [
+const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
+const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
+const COATS: [(&str, u32, u32, u32); 18] = [
     ("Уголёк", 0x323049, 0x4c4563, 0xceea89),
     ("Янтарь", 0x29232c, 0x514150, 0xffbd66),
     ("Рыжик", 0xd88745, 0xffd294, 0x769c63),
@@ -44,6 +48,13 @@ const COATS: [(&str, u32, u32, u32); 16] = [
         READER_COAT[1],
         READER_COAT[2],
     ),
+    (
+        "Чёрный кот с розой",
+        ROSE_COAT[0],
+        ROSE_COAT[1],
+        ROSE_COAT[2],
+    ),
+    ("Ёлка с гирляндой", TREE_COAT[0], TREE_COAT[1], TREE_COAT[2]),
 ];
 
 struct State {
@@ -54,16 +65,21 @@ struct State {
     scrolled: f32,
     petted: f32,
     paw: bool,
+    tree_phase: bool,
     scan: u16,
     labels: [Option<char>; 58],
     layout: usize,
     size: usize,
+    transparency: usize,
     colors: Palette,
     profiles: Vec<Palette>,
     green: bool,
     private: bool,
     password_field: bool,
     speech_enabled: bool,
+    meow_on_click: bool,
+    meow_on_key: bool,
+    last_meow: Option<usize>,
     speaker: Option<speech::Speaker>,
     position: Option<(i32, i32)>,
 }
@@ -77,10 +93,12 @@ impl State {
             scrolled: -10.,
             petted: -10.,
             paw: false,
+            tree_phase: false,
             scan: 0,
             labels: [None; 58],
             layout: 0,
             size: 1,
+            transparency: 0,
             colors: [
                 COATS[0].1, COATS[0].2, COATS[0].3, DESK[0], DESK[1], DESK[2],
             ],
@@ -89,14 +107,36 @@ impl State {
             private: false,
             password_field: false,
             speech_enabled: false,
+            meow_on_click: true,
+            meow_on_key: false,
+            last_meow: None,
             speaker: None,
             position: None,
         };
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
-                if line == "speech 1" {
-                    s.speech_enabled = true;
+                if let Some(value) = line.strip_prefix("transparency ") {
+                    if let Ok(index) = value.parse::<usize>() {
+                        if index < TRANSPARENCIES.len() {
+                            s.transparency = index;
+                        }
+                    }
                     continue;
+                }
+                match line {
+                    "speech 1" => {
+                        s.speech_enabled = true;
+                        continue;
+                    }
+                    "meow click off" => {
+                        s.meow_on_click = false;
+                        continue;
+                    }
+                    "meow key on" => {
+                        s.meow_on_key = true;
+                        continue;
+                    }
+                    _ => {}
                 }
                 let v: Vec<_> = line
                     .split_whitespace()
@@ -161,8 +201,17 @@ impl State {
             data.push_str(&p.map(|n| n.to_string()).join(" "));
             data.push('\n');
         }
+        if self.transparency != 0 {
+            data.push_str(&format!("transparency {}\n", self.transparency));
+        }
         if self.speech_enabled {
             data.push_str("speech 1\n");
+        }
+        if !self.meow_on_click {
+            data.push_str("meow click off\n");
+        }
+        if self.meow_on_key {
+            data.push_str("meow key on\n");
         }
         if let Some(dir) = path.parent() {
             let _ = fs::create_dir_all(dir);
@@ -188,7 +237,7 @@ unsafe fn paint(hwnd: HWND) {
     GetWindowRect(hwnd, &mut origin);
     let mut cursor: POINT = zeroed();
     GetCursorPos(&mut cursor);
-    let frame = STATE.with(|cell| {
+    let (frame, alpha) = STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), null_mut()));
         if layout as usize != s.layout {
@@ -232,7 +281,8 @@ unsafe fn paint(hwnd: HWND) {
         }
         let mut pix = Pixmap::new(size as u32, size as u32).unwrap();
         art::draw(&mut pix, &s, x, y);
-        pix
+        let alpha = (255 * (100 - TRANSPARENCIES[s.transparency] as u16) / 100) as u8;
+        (pix, alpha)
     });
     let side = frame.width() as i32;
     let screen = GetDC(null_mut());
@@ -258,7 +308,7 @@ unsafe fn paint(hwnd: HWND) {
             let mut blend = BLENDFUNCTION {
                 BlendOp: AC_SRC_OVER as u8,
                 BlendFlags: 0,
-                SourceConstantAlpha: 255,
+                SourceConstantAlpha: alpha,
                 AlphaFormat: AC_SRC_ALPHA as u8,
             };
             UpdateLayeredWindow(
@@ -336,8 +386,20 @@ unsafe fn menu(hwnd: HWND) {
             }
             submenu(root, profiles, "Сохранённые палитры");
         }
+        let transparency = CreatePopupMenu();
+        for (index, percent) in TRANSPARENCIES.iter().enumerate() {
+            let label = if *percent == 0 {
+                "0 % (непрозрачно)".to_owned()
+            } else {
+                format!("{percent} %")
+            };
+            add(transparency, 80 + index, &label, s.transparency == index);
+        }
+        submenu(root, transparency, "Прозрачность");
         add(root, 1, "Зелёный фон", s.green);
         add(root, 4, "Озвучивать буквы (RU / EN)", s.speech_enabled);
+        add(root, 5, "Мяукать при щелчке по коту", s.meow_on_click);
+        add(root, 6, "Мяукать при наборе букв", s.meow_on_key);
         add(root, 2, "Закрыть глаза", s.private);
         AppendMenuW(root, MF_SEPARATOR, 0, null());
         add(root, 3, "Выход", false);
@@ -394,6 +456,8 @@ unsafe fn menu(hwnd: HWND) {
                     None
                 };
             }
+            5 => s.meow_on_click = !s.meow_on_click,
+            6 => s.meow_on_key = !s.meow_on_key,
             10..=12 => s.size = (id - 10) as usize,
             choice if (30..30 + COATS.len() as i32).contains(&choice) => {
                 let (_, a, b, c) = COATS[(id - 30) as usize];
@@ -405,6 +469,7 @@ unsafe fn menu(hwnd: HWND) {
                     s.profiles.push(colors);
                 }
             }
+            80..=84 => s.transparency = (id - 80) as usize,
             100.. => {
                 if let Some(&profile) = s.profiles.get((id - 100) as usize) {
                     s.colors = profile;
@@ -532,11 +597,19 @@ unsafe fn input(l: LPARAM) {
                 raw.data.keyboard().MakeCode
             };
             s.paw = !s.paw;
-            if s.speech_enabled {
-                if s.eyes_closed() {
-                    s.speaker = None;
-                } else if let Some(character) = speech_character(s.scan) {
-                    s.speak(character);
+            if !s.eyes_closed() {
+                s.tree_phase = !s.tree_phase;
+            }
+            if s.eyes_closed() {
+                s.speaker = None;
+            } else if s.speech_enabled || s.meow_on_key {
+                if let Some(character) = speech_character(s.scan) {
+                    if s.speech_enabled {
+                        s.speak(character);
+                    }
+                    if s.meow_on_key && speech::letter_name(character).is_some() {
+                        sound::meow(&mut s.last_meow, false);
+                    }
                 }
             }
         } else if raw.header.dwType == RIM_TYPEMOUSE {
@@ -548,6 +621,7 @@ unsafe fn input(l: LPARAM) {
                 != 0
             {
                 s.clicked = now;
+                s.tree_phase = !s.tree_phase;
                 s.last = now;
             }
             if flags & (RI_MOUSE_WHEEL | HORIZONTAL_WHEEL) != 0 {
@@ -575,6 +649,18 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
                 HTCAPTION as WPARAM,
                 position as LPARAM,
             );
+            let mut end: POINT = zeroed();
+            if GetCursorPos(&mut end) != 0
+                && (pt.x - end.x).abs() <= GetSystemMetrics(SM_CXDRAG)
+                && (pt.y - end.y).abs() <= GetSystemMetrics(SM_CYDRAG)
+            {
+                STATE.with(|cell| {
+                    let mut state = cell.borrow_mut();
+                    if state.meow_on_click {
+                        sound::meow(&mut state.last_meow, true);
+                    }
+                });
+            }
         }
         WM_EXITSIZEMOVE => {
             let mut r = zeroed();

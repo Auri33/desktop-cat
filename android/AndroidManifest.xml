@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
     <application android:label="Кот на экране" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false" android:icon="@drawable/cat">
         <provider android:name=".UpdateProvider" android:authorities="dev.desktopcat.update"
