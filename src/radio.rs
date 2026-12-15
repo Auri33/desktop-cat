@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, AtomicU8, Ordering},
+        atomic::{AtomicBool, AtomicI8, AtomicU8, Ordering},
         Arc, Mutex,
     },
     thread,
@@ -122,34 +122,83 @@ impl MediaSource for NetworkAudio {
     }
 }
 
+pub const EQ_LEVELS: [i8; 5] = [-6, -3, 0, 3, 6];
+
+#[derive(Default)]
+struct Equalizer {
+    state: Vec<[f32; 2]>,
+    rate: u32,
+    coefficients: [f32; 2],
+}
+
+impl Equalizer {
+    fn apply(&mut self, samples: &mut [f32], channels: usize, rate: u32, db: [i8; 3]) {
+        if self.rate != rate || self.state.len() != channels {
+            self.rate = rate;
+            self.state = vec![[0.; 2]; channels];
+            self.coefficients =
+                [250., 4000.].map(|hz| 1. - (-std::f32::consts::TAU * hz / rate as f32).exp());
+        }
+        let [bass, mids, treble] = db.map(|db| 10_f32.powf(db as f32 / 20.));
+        for frame in samples.chunks_exact_mut(channels) {
+            for (sample, state) in frame.iter_mut().zip(&mut self.state) {
+                let [low, below_high] = state;
+                *low += self.coefficients[0] * (*sample - *low);
+                *below_high += self.coefficients[1] * (*sample - *below_high);
+                if db != [0; 3] {
+                    let mixed = bass * *low
+                        + mids * (*below_high - *low)
+                        + treble * (*sample - *below_high);
+                    let magnitude = mixed.abs();
+                    *sample = if magnitude <= 0.85 {
+                        mixed
+                    } else {
+                        mixed.signum() * (0.85 + 0.15 * (1. - (-(magnitude - 0.85) / 0.15).exp()))
+                    };
+                }
+            }
+        }
+    }
+}
+
 pub struct Player {
     cancelled: Arc<AtomicBool>,
     volume: Arc<AtomicU8>,
+    eq: Arc<[AtomicI8; 3]>,
     progress: Arc<AtomicU8>,
 }
 
 impl Player {
-    pub fn start(station: &Station, volume: u8) -> io::Result<Self> {
+    pub fn start(station: &Station, volume: u8, bands: [i8; 3]) -> io::Result<Self> {
         let cancelled = Arc::new(AtomicBool::new(false));
         let volume = Arc::new(AtomicU8::new(volume));
         let progress = Arc::new(AtomicU8::new(0));
+        let eq = Arc::new(bands.map(AtomicI8::new));
+        let gains = eq.clone();
         let (stop, level, state) = (cancelled.clone(), volume.clone(), progress.clone());
         let url = station.url.clone();
         thread::Builder::new()
             .name("desktop-cat-radio".into())
             .spawn(move || {
-                let _result = stream(&url, &stop, &level, &state);
+                let _result = stream(&url, &stop, &level, &gains, &state);
                 state.store(2, Ordering::Relaxed);
             })?;
         Ok(Self {
             cancelled,
             volume,
+            eq,
             progress,
         })
     }
 
     pub fn volume(&self, volume: u8) {
         self.volume.store(volume, Ordering::Relaxed);
+    }
+
+    pub fn equalize(&self, bands: [i8; 3]) {
+        for (setting, gain) in self.eq.iter().zip(bands) {
+            setting.store(gain, Ordering::Relaxed);
+        }
     }
 
     pub fn active(&self) -> bool {
@@ -171,6 +220,7 @@ fn stream(
     url: &str,
     stop: &AtomicBool,
     volume: &AtomicU8,
+    eq: &[AtomicI8; 3],
     state: &AtomicU8,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let system = std::env::var_os("SystemRoot")
@@ -229,6 +279,7 @@ fn stream(
     let track_id = track.id;
     let output = rodio::OutputStreamBuilder::open_default_stream()?;
     let sink = rodio::Sink::connect_new(output.mixer());
+    let mut equalizer = Equalizer::default();
     while !stop.load(Ordering::Relaxed) {
         sink.set_volume(volume.load(Ordering::Relaxed) as f32 / 100.);
         if sink.len() >= 16 {
@@ -250,10 +301,14 @@ fn stream(
         if stop.load(Ordering::Relaxed) {
             break;
         }
+        let channels = spec.channels.count();
+        let db = std::array::from_fn(|band| eq[band].load(Ordering::Relaxed));
+        let mut pcm = samples.samples().to_vec();
+        equalizer.apply(&mut pcm, channels, spec.rate, db);
         sink.append(rodio::buffer::SamplesBuffer::new(
-            spec.channels.count() as u16,
+            channels as u16,
             spec.rate,
-            samples.samples().to_vec(),
+            pcm,
         ));
         state.store(1, Ordering::Relaxed);
     }

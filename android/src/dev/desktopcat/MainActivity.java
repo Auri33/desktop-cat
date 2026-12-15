@@ -187,15 +187,27 @@ public final class MainActivity extends Activity {
         RadioStations.Station current = RadioStations.selected(this);
         new AlertDialog.Builder(this).setTitle("Спотифон — радио")
             .setItems(new String[]{RadioService.active ? "Остановить радио" : "Включить "+(current == null ? "радио" : current.name),
-                "Выбрать станцию","Импортировать M3U / M3U8","Громкость радио"},(dialog,choice) -> {
+                "Выбрать станцию","Импортировать M3U / M3U8","Громкость радио","Эквалайзер"},(dialog,choice) -> {
                 if (choice == 0) RadioService.toggle(this);
                 else if (choice == 1) chooseStation();
                 else if (choice == 2) {
                     Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE);
                     startActivityForResult(picker,IMPORT_RADIO);
-                } else {
+                } else if (choice == 3) {
                     options("Громкость радио",RadioStations.VOLUME_LABELS,"radio_volume",2,false);
+                } else radioEqualizer();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    private void radioEqualizer() {
+        new AlertDialog.Builder(this).setTitle("Эквалайзер Спотифона")
+            .setItems(new String[]{"Низкие","Средние","Высокие","Сбросить"},(dialog,band) -> {
+                if (band == 3) {
+                    prefs.edit().remove("radio_eq_0").remove("radio_eq_1").remove("radio_eq_2").apply();
+                    RadioService.audioSettingsChanged(this);
+                } else {
+                    options(RadioService.EQ_NAMES[band],RadioService.EQ_LABELS,"radio_eq_"+band,2,false);
                 }
             }).setNegativeButton(android.R.string.cancel,null).show();
     }
@@ -302,7 +314,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title)
             .setSingleChoiceItems(values,prefs.getInt(key,fallback),(dialog,selection) -> {
                 prefs.edit().putInt(key,selection).apply();
-                if ("radio_volume".equals(key)) RadioService.volumeChanged(this);
+                if ("radio_volume".equals(key) || key.startsWith("radio_eq_")) RadioService.audioSettingsChanged(this);
                 dialog.dismiss();
                 if (refreshOverlay && OverlayService.visible) startForegroundService(new Intent(this,OverlayService.class));
                 preview.invalidate();

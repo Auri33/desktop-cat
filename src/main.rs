@@ -100,6 +100,7 @@ struct State {
     meow_on_key: bool,
     meow_volume: usize,
     radio_volume: usize,
+    radio_eq: [usize; 3],
     station_index: usize,
     stations: Vec<radio::Station>,
     radio_player: Option<radio::Player>,
@@ -138,6 +139,7 @@ impl State {
             meow_on_key: false,
             meow_volume: sound::VOLUMES.len() - 1,
             radio_volume: 2,
+            radio_eq: [2; 3],
             station_index: 0,
             stations: radio::defaults(),
             radio_player: None,
@@ -161,6 +163,16 @@ impl State {
                         if let Ok(index) = part.parse::<usize>() {
                             if index < VOICE_LEVELS[field].len() {
                                 s.voice_levels[field] = index;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if let Some(value) = line.strip_prefix("radio-eq ") {
+                    for (band, part) in value.split_whitespace().take(3).enumerate() {
+                        if let Ok(index) = part.parse::<usize>() {
+                            if index < radio::EQ_LEVELS.len() {
+                                s.radio_eq[band] = index;
                             }
                         }
                     }
@@ -281,8 +293,23 @@ impl State {
     fn start_radio(&mut self, index: usize) {
         self.radio_player = None;
         self.station_index = index;
-        self.radio_player =
-            radio::Player::start(&self.stations[index], radio::VOLUMES[self.radio_volume]).ok();
+        self.radio_player = radio::Player::start(
+            &self.stations[index],
+            radio::VOLUMES[self.radio_volume],
+            self.radio_gains(),
+        )
+        .ok();
+    }
+
+    fn radio_gains(&self) -> [i8; 3] {
+        self.radio_eq.map(|level| radio::EQ_LEVELS[level])
+    }
+
+    fn set_radio_eq(&mut self, equalizer: [usize; 3]) {
+        self.radio_eq = equalizer;
+        if let Some(player) = &self.radio_player {
+            player.equalize(self.radio_gains());
+        }
     }
 
     fn import_radio(&mut self, path: &std::path::Path) -> bool {
@@ -352,6 +379,10 @@ impl State {
             "radio {} {}\n",
             self.station_index, self.radio_volume
         ));
+        if self.radio_eq != [2; 3] {
+            let [low, mid, high] = self.radio_eq;
+            data.push_str(&format!("radio-eq {low} {mid} {high}\n"));
+        }
         if self.meow_volume != sound::VOLUMES.len() - 1 {
             data.push_str(&format!("meow-volume {}\n", self.meow_volume));
         }
@@ -630,6 +661,27 @@ unsafe fn menu(hwnd: HWND) {
             );
         }
         submenu(radio_menu, volumes, "Громкость радио");
+        let equalizer = CreatePopupMenu();
+        for (band, label) in ["Низкие", "Средние", "Высокие"].into_iter().enumerate()
+        {
+            let levels = CreatePopupMenu();
+            for (index, db) in radio::EQ_LEVELS.iter().enumerate() {
+                let label = if *db == 0 {
+                    "0 дБ".to_owned()
+                } else {
+                    format!("{db:+} дБ")
+                };
+                add(
+                    levels,
+                    43020 + band * 5 + index,
+                    &label,
+                    s.radio_eq[band] == index,
+                );
+            }
+            submenu(equalizer, levels, label);
+        }
+        add(equalizer, 43035, "Сбросить", false);
+        submenu(radio_menu, equalizer, "Эквалайзер");
         submenu(root, radio_menu, "Спотифон — радио");
         add(root, 2, "Закрыть глаза", s.private);
         AppendMenuW(root, MF_SEPARATOR, 0, null());
@@ -761,6 +813,13 @@ unsafe fn menu(hwnd: HWND) {
                     player.volume(volume);
                 }
             }
+            43020..=43034 => {
+                let index = (id - 43020) as usize;
+                let mut equalizer = s.radio_eq;
+                equalizer[index / 5] = index % 5;
+                s.set_radio_eq(equalizer);
+            }
+            43035 => s.set_radio_eq([2; 3]),
             43100..=43201 => {
                 let index = (id - 43100) as usize;
                 if index < s.stations.len() {

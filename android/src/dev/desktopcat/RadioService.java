@@ -11,6 +11,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.audiofx.Equalizer;
 import android.os.IBinder;
 import android.net.Uri;
 import java.util.Collections;
@@ -20,9 +21,12 @@ import java.io.IOException;
 public final class RadioService extends Service {
     private static final String CHANNEL = "desktop_cat_radio";
     private static final int NOTIFICATION = 2;
+    static final String[] EQ_NAMES = {"Низкие","Средние","Высокие"};
+    static final String[] EQ_LABELS = {"−6 дБ","−3 дБ","0 дБ","+3 дБ","+6 дБ"};
     static boolean active;
     static boolean playing;
     private MediaPlayer player;
+    private Equalizer equalizer;
     private AudioFocusRequest focus;
     private AudioManager audio;
     private boolean ready;
@@ -42,8 +46,8 @@ public final class RadioService extends Service {
         else start(context);
     }
 
-    static void volumeChanged(Context context) {
-        if (active) context.startService(new Intent(context,RadioService.class).setAction("volume"));
+    static void audioSettingsChanged(Context context) {
+        if (active) context.startService(new Intent(context,RadioService.class).setAction("audio-settings"));
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -54,8 +58,9 @@ public final class RadioService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if ("volume".equals(action)) {
+        if ("audio-settings".equals(action)) {
             applyVolume();
+            applyEqualizer();
             return START_NOT_STICKY;
         }
         RadioStations.Station station = RadioStations.selected(this);
@@ -78,6 +83,7 @@ public final class RadioService extends Service {
             player.setOnPreparedListener(current -> {
                 if (player != current) return;
                 ready = true;
+                applyEqualizer();
                 if (!interrupted) { current.start(); playing = true; }
             });
             player.setOnErrorListener((current,what,extra) -> {
@@ -123,6 +129,33 @@ public final class RadioService extends Service {
         player.setVolume(volume,volume);
     }
 
+    private void applyEqualizer() {
+        if (!ready || player == null) return;
+        try {
+            int[] gain = new int[3];
+            boolean adjusted = false;
+            for (int band=0; band<gain.length; band++) {
+                int choice = CatView.prefs(this).getInt("radio_eq_"+band,2);
+                gain[band] = (Math.max(0,Math.min(4,choice))-2)*300;
+                adjusted |= gain[band] != 0;
+            }
+            if (!adjusted) {
+                if (equalizer != null) equalizer.setEnabled(false);
+                return;
+            }
+            if (equalizer == null) equalizer = new Equalizer(0,player.getAudioSessionId());
+            short[] range = equalizer.getBandLevelRange();
+            for (short band=0; band<equalizer.getNumberOfBands(); band++) {
+                int frequency = equalizer.getCenterFreq(band);
+                int target = gain[frequency < 250000 ? 0 : frequency < 4000000 ? 1 : 2];
+                equalizer.setBandLevel(band,(short)Math.max(range[0],Math.min(range[1],target)));
+            }
+            equalizer.setEnabled(true);
+        } catch (RuntimeException unavailable) {
+            if (equalizer != null) { equalizer.release(); equalizer = null; }
+        }
+    }
+
     private void failed() {
         Toast.makeText(this,"Не удалось открыть радиостанцию",Toast.LENGTH_SHORT).show();
         stopSelf();
@@ -130,6 +163,7 @@ public final class RadioService extends Service {
 
     private void release() {
         ready = playing = active = interrupted = false;
+        if (equalizer != null) { equalizer.release(); equalizer = null; }
         if (player != null) { player.release(); player = null; }
         if (focus != null) { audio.abandonAudioFocusRequest(focus); focus = null; }
     }
