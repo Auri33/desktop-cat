@@ -8,6 +8,12 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import android.speech.tts.Voice;
+import java.util.List;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
@@ -65,7 +71,9 @@ public final class MainActivity extends Activity {
             new String[]{"0 % (непрозрачно)","20 %","40 %","60 %","75 %"},"transparency",0,true));
         toggle("Мяукать при касании кота","meow_click",true);
         toggle("Мяукать при наборе","meow_key",false);
+        button("Громкость мяуканья",() -> options("Громкость мяуканья",Meows.VOLUME_LABELS,"meow_volume",4,false));
         toggle("Озвучивать буквы (RU / EN)","speak_letters",false);
+        button("Настройки голоса",this::voiceOptions);
         text("Для сторонней клавиатуры на Android 13+ кот запрашивает одну букву перед курсором. Буквы не сохраняются. Нужен установленный голос Android.");
         LetterSpeech.prepare(this);
         toggle("Зелёный фон","green",false);
@@ -171,6 +179,70 @@ public final class MainActivity extends Activity {
             preview.invalidate();
         });
         content.addView(toggle);
+    }
+
+    private void voiceOptions() {
+        new AlertDialog.Builder(this).setTitle("Настройки голоса")
+            .setItems(new String[]{"Скорость","Высота","Громкость","Движок TTS","Русский голос","Английский голос"},(dialog,field) -> {
+                if (field == 3) { chooseEngine(); return; }
+                if (field >= 4) {
+                    chooseVoice(field == 4 ? "ru" : "en",field == 4 ? "Русский голос" : "Английский голос");
+                    return;
+                }
+                int[] levels = LetterSpeech.LEVELS[field];
+                String[] labels = new String[levels.length];
+                for (int i=0; i<levels.length; i++) labels[i] = levels[i]+" %";
+                options(LetterSpeech.CONTROL_NAMES[field],labels,LetterSpeech.CONTROL_KEYS[field],
+                    LetterSpeech.DEFAULTS[field],false);
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    private void chooseEngine() {
+        PackageManager packages = getPackageManager();
+        Map<String,String> installed = new LinkedHashMap<>();
+        installed.put("","Системный по умолчанию");
+        for (ResolveInfo service : packages.queryIntentServices(new Intent("android.intent.action.TTS_SERVICE"),0)) {
+            installed.putIfAbsent(service.serviceInfo.packageName,service.loadLabel(packages).toString());
+        }
+        String[] engines = installed.keySet().toArray(new String[0]);
+        String[] labels = installed.values().toArray(new String[0]);
+        int checked = java.util.Arrays.asList(engines).indexOf(prefs.getString("tts_engine",""));
+        new AlertDialog.Builder(this).setTitle("Движок TTS")
+            .setSingleChoiceItems(labels,checked,(dialog,index) -> {
+                prefs.edit().putString("tts_engine",engines[index]).apply();
+                dialog.dismiss();
+                LetterSpeech.configure(this,null);
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    private void chooseVoice(String language,String title) {
+        LetterSpeech.configure(this,tts -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (tts == null) {
+                Toast.makeText(this,"Движок TTS недоступен",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            List<Voice> voices = LetterSpeech.voices(language);
+            if (voices.isEmpty()) {
+                Toast.makeText(this,"Установите автономный голос этого языка для выбранного движка",Toast.LENGTH_LONG).show();
+                return;
+            }
+            String[] labels = new String[voices.size()+1];
+            labels[0] = "Автоматически";
+            String key = "tts_voice_"+language;
+            String preferred = prefs.getString(key,"");
+            int checked = 0;
+            for (int i=0; i<voices.size(); i++) {
+                Voice voice = voices.get(i);
+                labels[i+1] = voice.getName()+" · "+voice.getLocale().toLanguageTag();
+                if (preferred.equals(voice.getName())) checked = i+1;
+            }
+            new AlertDialog.Builder(this).setTitle(title)
+                .setSingleChoiceItems(labels,checked,(dialog,index) -> {
+                    prefs.edit().putString(key,index == 0 ? "" : voices.get(index-1).getName()).apply();
+                    dialog.dismiss();
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        });
     }
 
     private void options(String title,String[] values,String key,int fallback,boolean refreshOverlay) {

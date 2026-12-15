@@ -3,6 +3,7 @@ use std::{
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
+    sync::OnceLock,
 };
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -81,35 +82,90 @@ pub fn letter_name(character: char) -> Option<(&'static str, &'static str)> {
     Some(("ru", RUSSIAN_NAMES[index]))
 }
 
+static VOICES: OnceLock<[Vec<String>; 2]> = OnceLock::new();
+
+pub fn scan_voices() {
+    std::thread::spawn(|| {
+        VOICES.get_or_init(|| {
+            let mut voices = [Vec::new(), Vec::new()];
+            let Ok(command) = powershell() else {
+                return voices;
+            };
+            let script = r#"
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+Add-Type -AssemblyName System.Speech
+$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer
+try {
+    foreach ($voice in $speaker.GetInstalledVoices()) {
+        if ($voice.Enabled) {
+            $voice.VoiceInfo.Culture.TwoLetterISOLanguageName + '|' + $voice.VoiceInfo.Name
+        }
+    }
+} finally { $speaker.Dispose() }
+"#;
+            let Ok(output) = encoded_command(command, script).output() else {
+                return voices;
+            };
+            for line in String::from_utf8_lossy(&output.stdout).lines() {
+                if let Some((language, name)) = line.split_once('|') {
+                    match language {
+                        "ru" => voices[0].push(name.to_owned()),
+                        "en" => voices[1].push(name.to_owned()),
+                        _ => {}
+                    }
+                }
+            }
+            voices
+        });
+    });
+}
+
+pub fn voices(index: usize) -> &'static [String] {
+    VOICES.get().map_or(&[], |voices| voices[index].as_slice())
+}
+
+fn powershell() -> io::Result<Command> {
+    let system = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "SystemRoot missing"))?;
+    Ok(Command::new(
+        system.join("System32/WindowsPowerShell/v1.0/powershell.exe"),
+    ))
+}
+
+fn encoded_command(mut command: Command, script: &str) -> Command {
+    let script: Vec<_> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    command
+        .args(["-NoProfile", "-NonInteractive", "-EncodedCommand"])
+        .arg(STANDARD.encode(script))
+        .creation_flags(0x0800_0000);
+    command
+}
+
 pub struct Speaker {
     process: Child,
     input: ChildStdin,
 }
 
 impl Speaker {
-    pub fn start() -> io::Result<Self> {
-        let system = std::env::var_os("SystemRoot")
-            .map(PathBuf::from)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "SystemRoot missing"))?;
-        let script: Vec<_> = include_str!("speech.ps1")
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes)
-            .collect();
-        let mut process =
-            Command::new(system.join("System32/WindowsPowerShell/v1.0/powershell.exe"))
-                .args(["-NoProfile", "-NonInteractive", "-EncodedCommand"])
-                .arg(STANDARD.encode(script))
-                .creation_flags(0x0800_0000)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()?;
+    pub fn start(voices: &[String; 2]) -> io::Result<Self> {
+        let mut process = encoded_command(powershell()?, include_str!("speech.ps1"))
+            .env("DESKTOP_CAT_RU_VOICE", &voices[0])
+            .env("DESKTOP_CAT_EN_VOICE", &voices[1])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
         let input = process.stdin.take().expect("speech stdin was piped");
         Ok(Self { process, input })
     }
 
-    pub fn say(&mut self, language: &str, name: &str) -> io::Result<()> {
-        let line = format!("{} {}\n", language, STANDARD.encode(name));
+    pub fn say(&mut self, language: &str, name: &str, levels: [u8; 3]) -> io::Result<()> {
+        let [speed, pitch, volume] = levels;
+        let line = format!(
+            "{language} {speed} {pitch} {volume} {}\n",
+            STANDARD.encode(name)
+        );
         self.input.write_all(line.as_bytes())
     }
 }

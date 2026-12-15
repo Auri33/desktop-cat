@@ -231,7 +231,7 @@ public final class CatKeyboard extends InputMethodService {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         int ch = event.getUnicodeChar();
-        if (!secret && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) CatView.keyboardKey(this,(char)ch);
+        if (!secret && event.getRepeatCount() == 0 && ch > 0 && ch <= Character.MAX_VALUE && !Character.isISOControl(ch)) CatView.keyboardKey(this,(char)ch);
         return super.onKeyDown(keyCode,event);
     }
 }

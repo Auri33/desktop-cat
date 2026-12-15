@@ -1,4 +1,4 @@
-use std::{collections::hash_map::RandomState, hash::BuildHasher, ptr::null_mut};
+use std::{collections::hash_map::RandomState, hash::BuildHasher, ptr::null_mut, sync::OnceLock};
 
 use winapi::um::playsoundapi::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT, SND_NOSTOP};
 
@@ -9,13 +9,61 @@ const MEOWS: [&[u8]; 4] = [
     include_bytes!("../assets/meow/meow-4.wav"),
 ];
 
-pub fn meow(previous: &mut Option<usize>, interrupt: bool) {
-    let count = MEOWS.len() - usize::from(previous.is_some());
-    let pick = (RandomState::new().hash_one(*previous) % count as u64) as usize;
-    let index = pick + usize::from(previous.is_some_and(|last| pick >= last));
+const BELLS: [&[u8]; 4] = [
+    include_bytes!("../assets/holiday/bells-1.wav"),
+    include_bytes!("../assets/holiday/bells-2.wav"),
+    include_bytes!("../assets/holiday/bells-3.wav"),
+    include_bytes!("../assets/holiday/bells-4.wav"),
+];
+
+pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
+static QUIETER_CLIPS: [[OnceLock<[Vec<u8>; 4]>; 3]; 2] =
+    [const { [const { OnceLock::new() }; 3] }; 2];
+
+fn quieter_wav(source: &[u8], percent: u8) -> Vec<u8> {
+    let mut wav = source.to_vec();
+    let mut offset = 12;
+    while let Some(header) = source.get(offset..offset + 8) {
+        let length = u32::from_le_bytes(header[4..8].try_into().unwrap()) as usize;
+        let start = offset + 8;
+        let Some(chunk) = wav.get_mut(start..start + length) else {
+            break;
+        };
+        if &header[..4] == b"data" {
+            // The bundled files are signed 16-bit PCM.
+            for sample in chunk.chunks_exact_mut(2) {
+                let value = i16::from_le_bytes([sample[0], sample[1]]) as i32;
+                sample.copy_from_slice(&((value * percent as i32 / 100) as i16).to_le_bytes());
+            }
+            break;
+        }
+        offset = start + length + (length & 1);
+    }
+    wav
+}
+
+pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, festive: bool) {
+    if volume == 0 {
+        return;
+    }
+    let pack = usize::from(festive);
+    let clips = if festive { BELLS } else { MEOWS };
+    let start = pack * clips.len();
+    let last = previous
+        .and_then(|id| id.checked_sub(start))
+        .filter(|&id| id < clips.len());
+    let count = clips.len() - usize::from(last.is_some());
+    let pick = (RandomState::new().hash_one(last) % count as u64) as usize;
+    let index = pick + usize::from(last.is_some_and(|id| pick >= id));
     let flags = SND_ASYNC | SND_MEMORY | SND_NODEFAULT | if interrupt { 0 } else { SND_NOSTOP };
-    // These embedded WAV buffers remain valid for the duration of async playback.
-    if unsafe { PlaySoundW(MEOWS[index].as_ptr().cast(), null_mut(), flags) } != 0 {
-        *previous = Some(index);
+    let sample = if volume == VOLUMES.len() - 1 {
+        clips[index]
+    } else {
+        &QUIETER_CLIPS[pack][volume - 1]
+            .get_or_init(|| clips.map(|wav| quieter_wav(wav, VOLUMES[volume])))[index]
+    };
+    // The sample buffers remain valid for the duration of async playback.
+    if unsafe { PlaySoundW(sample.as_ptr().cast(), null_mut(), flags) } != 0 {
+        *previous = Some(start + index);
     }
 }

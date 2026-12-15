@@ -8,17 +8,23 @@ import android.os.SystemClock;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 final class Meows {
+    static final String[] VOLUME_LABELS = {"0 %","25 %","50 %","75 %","100 %"};
     private static final long LONGEST_CLIP_MS = 1600;
     private static final Random random = new Random();
-    private static final List<Integer> ready = new ArrayList<>();
+    private static final List<Integer> cats = new ArrayList<>();
+    private static final List<Integer> bells = new ArrayList<>();
+    private static final Map<Integer,List<Integer>> loading = new HashMap<>();
     private static SoundPool pool;
     private static int previousSample;
     private static int stream;
     private static long playedAt = -LONGEST_CLIP_MS;
     private static boolean pendingTap;
+    private static long playingDuration;
 
     private Meows() {}
 
@@ -29,17 +35,25 @@ final class Meows {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build();
         pool = new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(audio).build();
+        Context app = context.getApplicationContext();
         pool.setOnLoadCompleteListener((soundPool,sample,status) -> {
-            if (status != 0) return;
-            ready.add(sample);
-            if (pendingTap) {
+            List<Integer> pack = loading.remove(sample);
+            if (status != 0 || pack == null) return;
+            pack.add(sample);
+            if (pendingTap && pack == samples(app)) {
                 pendingTap = false;
-                play(true);
+                play(app,true);
             }
         });
+        load(context,"meow/meow-",cats);
+        load(context,"holiday/bells-",bells);
+    }
+
+    private static void load(Context context,String prefix,List<Integer> pack) {
         for (int i=1; i<=4; i++) {
-            try (AssetFileDescriptor wav = context.getAssets().openFd("meow/meow-"+i+".wav")) {
-                pool.load(wav,1);
+            try (AssetFileDescriptor wav = context.getAssets().openFd(prefix+i+".wav")) {
+                int sample = pool.load(wav,1);
+                if (sample != 0) loading.put(sample,pack);
             } catch (IOException ignored) {
                 // Leave unavailable samples out of the rotation.
             }
@@ -49,29 +63,38 @@ final class Meows {
     static void tap(Context context) {
         if (!CatView.prefs(context).getBoolean("meow_click",true)) return;
         prepare(context);
-        if (ready.isEmpty()) pendingTap = true;
-        else play(true);
+        if (samples(context).isEmpty()) pendingTap = true;
+        else play(context,true);
     }
 
     static void key(Context context) {
         if (!CatView.prefs(context).getBoolean("meow_key",false) ||
             CatView.prefs(context).getBoolean("privacy",false)) return;
         prepare(context);
-        play(false);
+        play(context,false);
     }
 
-    private static void play(boolean interrupt) {
+    private static List<Integer> samples(Context context) {
+        return CatView.treeSelected(context) ? bells : cats;
+    }
+
+    private static void play(Context context,boolean interrupt) {
+        int selected = CatView.prefs(context).getInt("meow_volume",4);
+        float volume = selected >= 0 && selected < VOLUME_LABELS.length ? selected/4f : 1f;
+        if (volume == 0f) return;
         long now = SystemClock.uptimeMillis();
-        if (ready.isEmpty() || (!interrupt && now-playedAt < LONGEST_CLIP_MS)) return;
+        List<Integer> ready = samples(context);
+        if (ready.isEmpty() || (!interrupt && now-playedAt < playingDuration)) return;
         int previous = ready.indexOf(previousSample);
         int index = random.nextInt(ready.size() - (ready.size() > 1 && previous >= 0 ? 1 : 0));
         if (ready.size() > 1 && previous >= 0 && index >= previous) index++;
         if (interrupt && stream != 0) pool.stop(stream);
         int sample = ready.get(index);
-        stream = pool.play(sample,1f,1f,1,0,1f);
+        stream = pool.play(sample,volume,volume,1,0,1f);
         if (stream != 0) {
             previousSample = sample;
             playedAt = now;
+            playingDuration = ready == bells ? 840 : LONGEST_CLIP_MS;
         }
     }
 }

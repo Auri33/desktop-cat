@@ -6,20 +6,32 @@ mod speech;
 mod update;
 use std::{
     cell::RefCell,
+    collections::HashSet,
     fs,
     mem::{size_of, zeroed},
+    os::windows::io::{FromRawHandle, OwnedHandle},
     path::PathBuf,
     ptr::{null, null_mut},
     time::Instant,
 };
 use tiny_skia::Pixmap;
 use winapi::{
-    shared::{minwindef::*, windef::*},
-    um::{commdlg::*, libloaderapi::GetModuleHandleW, wingdi::*, winuser::*},
+    shared::{minwindef::*, windef::*, winerror::ERROR_ALREADY_EXISTS},
+    um::{
+        commdlg::*, errhandlingapi::GetLastError, libloaderapi::GetModuleHandleW,
+        synchapi::CreateMutexW, wingdi::*, winuser::*,
+    },
 };
 
 const HORIZONTAL_WHEEL: u16 = 0x0800;
 const SIZES: [i32; 3] = [112, 208, 320];
+const VOICE_LEVELS: [&[u8]; 3] = [
+    &[75, 100, 135, 165],
+    &[75, 100, 130],
+    &[25, 50, 75, 100, 150, 200],
+];
+const VOICE_MENU_START: [usize; 3] = [13, 17, 20];
+const VOICE_DEFAULTS: [usize; 3] = [2, 1, 4];
 const TRANSPARENCIES: [u8; 5] = [0, 20, 40, 60, 75];
 type Palette = [u32; 6];
 const DESK: [u32; 3] = [0x363049, 0xffecd4, 0xf9aa77];
@@ -77,8 +89,12 @@ struct State {
     private: bool,
     password_field: bool,
     speech_enabled: bool,
+    voice_levels: [usize; 3],
+    voice_names: [String; 2],
     meow_on_click: bool,
     meow_on_key: bool,
+    meow_volume: usize,
+    held_keys: HashSet<(usize, u16, u16)>,
     last_meow: Option<usize>,
     speaker: Option<speech::Speaker>,
     position: Option<(i32, i32)>,
@@ -107,14 +123,41 @@ impl State {
             private: false,
             password_field: false,
             speech_enabled: false,
+            voice_levels: VOICE_DEFAULTS,
+            voice_names: [String::new(), String::new()],
             meow_on_click: true,
             meow_on_key: false,
+            meow_volume: sound::VOLUMES.len() - 1,
+            held_keys: HashSet::new(),
             last_meow: None,
             speaker: None,
             position: None,
         };
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
+                for (index, key) in ["voice-ru ", "voice-en "].into_iter().enumerate() {
+                    if let Some(name) = line.strip_prefix(key) {
+                        s.voice_names[index] = name.to_owned();
+                    }
+                }
+                if let Some(value) = line.strip_prefix("voice ") {
+                    for (field, part) in value.split_whitespace().take(3).enumerate() {
+                        if let Ok(index) = part.parse::<usize>() {
+                            if index < VOICE_LEVELS[field].len() {
+                                s.voice_levels[field] = index;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if let Some(value) = line.strip_prefix("meow-volume ") {
+                    if let Ok(index) = value.parse::<usize>() {
+                        if index < sound::VOLUMES.len() {
+                            s.meow_volume = index;
+                        }
+                    }
+                    continue;
+                }
                 if let Some(value) = line.strip_prefix("transparency ") {
                     if let Ok(index) = value.parse::<usize>() {
                         if index < TRANSPARENCIES.len() {
@@ -176,12 +219,23 @@ impl State {
             return;
         };
         if self.speaker.is_none() {
-            self.speaker = speech::Speaker::start().ok();
+            self.speaker = speech::Speaker::start(&self.voice_names).ok();
         }
+        let levels = std::array::from_fn(|field| VOICE_LEVELS[field][self.voice_levels[field]]);
         if let Some(speaker) = self.speaker.as_mut() {
-            if speaker.say(language, name).is_err() {
+            if speaker.say(language, name, levels).is_err() {
                 self.speaker = None;
             }
+        }
+    }
+
+    fn press_key(&mut self, device: usize, scan: u16, flags: u16) -> bool {
+        let key = (device, scan, flags & (RI_KEY_E0 | RI_KEY_E1) as u16);
+        if flags & RI_KEY_BREAK as u16 != 0 {
+            self.held_keys.remove(&key);
+            false
+        } else {
+            self.held_keys.insert(key)
         }
     }
 
@@ -204,11 +258,23 @@ impl State {
         if self.transparency != 0 {
             data.push_str(&format!("transparency {}\n", self.transparency));
         }
+        for (key, name) in ["voice-ru", "voice-en"].iter().zip(&self.voice_names) {
+            if !name.is_empty() {
+                data.push_str(&format!("{key} {name}\n"));
+            }
+        }
+        if self.voice_levels != VOICE_DEFAULTS {
+            let [speed, pitch, volume] = self.voice_levels;
+            data.push_str(&format!("voice {speed} {pitch} {volume}\n"));
+        }
         if self.speech_enabled {
             data.push_str("speech 1\n");
         }
         if !self.meow_on_click {
             data.push_str("meow click off\n");
+        }
+        if self.meow_volume != sound::VOLUMES.len() - 1 {
+            data.push_str(&format!("meow-volume {}\n", self.meow_volume));
         }
         if self.meow_on_key {
             data.push_str("meow key on\n");
@@ -398,8 +464,61 @@ unsafe fn menu(hwnd: HWND) {
         submenu(root, transparency, "Прозрачность");
         add(root, 1, "Зелёный фон", s.green);
         add(root, 4, "Озвучивать буквы (RU / EN)", s.speech_enabled);
+        let voice = CreatePopupMenu();
+        for (field, label) in ["Скорость", "Высота", "Громкость"].into_iter().enumerate()
+        {
+            let levels = CreatePopupMenu();
+            for (index, percent) in VOICE_LEVELS[field].iter().enumerate() {
+                add(
+                    levels,
+                    if field == 2 && index >= 4 {
+                        22 + index
+                    } else {
+                        VOICE_MENU_START[field] + index
+                    },
+                    &format!("{percent} %"),
+                    s.voice_levels[field] == index,
+                );
+            }
+            submenu(voice, levels, label);
+        }
+        for (language, label) in ["Русский голос", "Английский голос"]
+            .into_iter()
+            .enumerate()
+        {
+            let list = CreatePopupMenu();
+            let first = 40000 + language * 1000;
+            add(
+                list,
+                first,
+                "Автоматически",
+                s.voice_names[language].is_empty(),
+            );
+            for (index, name) in speech::voices(language).iter().take(999).enumerate() {
+                add(
+                    list,
+                    first + 1 + index,
+                    name,
+                    *name == s.voice_names[language],
+                );
+            }
+            submenu(voice, list, label);
+        }
+        add(voice, 24, "Проверить русский голос", false);
+        add(voice, 25, "Проверить английский голос", false);
+        submenu(root, voice, "Настройки голоса");
         add(root, 5, "Мяукать при щелчке по коту", s.meow_on_click);
         add(root, 6, "Мяукать при наборе букв", s.meow_on_key);
+        let meow = CreatePopupMenu();
+        for (index, percent) in sound::VOLUMES.iter().enumerate() {
+            add(
+                meow,
+                90 + index,
+                &format!("{percent} %"),
+                s.meow_volume == index,
+            );
+        }
+        submenu(root, meow, "Громкость мяуканья");
         add(root, 2, "Закрыть глаза", s.private);
         AppendMenuW(root, MF_SEPARATOR, 0, null());
         add(root, 3, "Выход", false);
@@ -451,7 +570,7 @@ unsafe fn menu(hwnd: HWND) {
             4 => {
                 s.speech_enabled = !s.speech_enabled;
                 s.speaker = if s.speech_enabled {
-                    speech::Speaker::start().ok()
+                    speech::Speaker::start(&s.voice_names).ok()
                 } else {
                     None
                 };
@@ -459,6 +578,12 @@ unsafe fn menu(hwnd: HWND) {
             5 => s.meow_on_click = !s.meow_on_click,
             6 => s.meow_on_key = !s.meow_on_key,
             10..=12 => s.size = (id - 10) as usize,
+            13..=16 => s.voice_levels[0] = (id - 13) as usize,
+            17..=19 => s.voice_levels[1] = (id - 17) as usize,
+            20..=23 => s.voice_levels[2] = (id - 20) as usize,
+            26..=27 => s.voice_levels[2] = (id - 22) as usize,
+            24 => s.speak('Ф'),
+            25 => s.speak('A'),
             choice if (30..30 + COATS.len() as i32).contains(&choice) => {
                 let (_, a, b, c) = COATS[(id - 30) as usize];
                 s.colors[..3].copy_from_slice(&[a, b, c]);
@@ -470,6 +595,16 @@ unsafe fn menu(hwnd: HWND) {
                 }
             }
             80..=84 => s.transparency = (id - 80) as usize,
+            90..=94 => s.meow_volume = (id - 90) as usize,
+            40000..=41999 => {
+                let language = (id as usize - 40000) / 1000;
+                let choice = (id as usize - 40000) % 1000;
+                let name = choice
+                    .checked_sub(1)
+                    .and_then(|index| speech::voices(language).get(index));
+                s.voice_names[language] = name.cloned().unwrap_or_default();
+                s.speaker = None;
+            }
             100.. => {
                 if let Some(&profile) = s.profiles.get((id - 100) as usize) {
                     s.colors = profile;
@@ -583,9 +718,16 @@ unsafe fn input(l: LPARAM) {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         let now = s.now();
-        if raw.header.dwType == RIM_TYPEKEYBOARD
-            && raw.data.keyboard().Flags & RI_KEY_BREAK as u16 == 0
-        {
+        if raw.header.dwType == RIM_TYPEKEYBOARD {
+            let keyboard = raw.data.keyboard();
+            let first_press = s.press_key(
+                raw.header.hDevice as usize,
+                keyboard.MakeCode,
+                keyboard.Flags,
+            );
+            if keyboard.Flags & RI_KEY_BREAK as u16 != 0 {
+                return;
+            }
             s.last = now;
             s.typed = now;
             s.password_field = password_field();
@@ -602,13 +744,15 @@ unsafe fn input(l: LPARAM) {
             }
             if s.eyes_closed() {
                 s.speaker = None;
-            } else if s.speech_enabled || s.meow_on_key {
+            } else if first_press && (s.speech_enabled || s.meow_on_key) {
                 if let Some(character) = speech_character(s.scan) {
                     if s.speech_enabled {
                         s.speak(character);
                     }
                     if s.meow_on_key && speech::letter_name(character).is_some() {
-                        sound::meow(&mut s.last_meow, false);
+                        let volume = s.meow_volume;
+                        let festive = s.colors[..3] == TREE_COAT;
+                        sound::play(&mut s.last_meow, false, volume, festive);
                     }
                 }
             }
@@ -637,6 +781,13 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
         WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
         WM_TIMER => paint(hwnd),
         WM_INPUT => input(l),
+        WM_INPUT_DEVICE_CHANGE if w == GIDC_REMOVAL as WPARAM => {
+            STATE.with(|cell| {
+                cell.borrow_mut()
+                    .held_keys
+                    .retain(|key| key.0 != l as usize)
+            });
+        }
         WM_CONTEXTMENU => menu(hwnd),
         WM_LBUTTONDOWN => {
             ReleaseCapture();
@@ -657,7 +808,9 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
                 STATE.with(|cell| {
                     let mut state = cell.borrow_mut();
                     if state.meow_on_click {
-                        sound::meow(&mut state.last_meow, true);
+                        let volume = state.meow_volume;
+                        let festive = state.colors[..3] == TREE_COAT;
+                        sound::play(&mut state.last_meow, true, volume, festive);
                     }
                 });
             }
@@ -684,6 +837,19 @@ fn main() {
     unsafe {
         SetProcessDPIAware();
         let name = wide("DesktopCatWindow");
+        if !FindWindowW(name.as_ptr(), null()).is_null() {
+            return;
+        }
+        let lock = wide("Local\\DesktopCatSingleInstance");
+        let mutex = CreateMutexW(null_mut(), 0, lock.as_ptr());
+        let already_running = GetLastError() == ERROR_ALREADY_EXISTS;
+        if mutex.is_null() {
+            return;
+        }
+        let _instance_lock = OwnedHandle::from_raw_handle(mutex.cast());
+        if already_running {
+            return;
+        }
         let instance = GetModuleHandleW(null());
         let class = WNDCLASSW {
             lpfnWndProc: Some(window),
@@ -732,7 +898,7 @@ fn main() {
         let devices = [2, 6].map(|usage| RAWINPUTDEVICE {
             usUsagePage: 1,
             usUsage: usage,
-            dwFlags: RIDEV_INPUTSINK,
+            dwFlags: RIDEV_INPUTSINK | if usage == 6 { RIDEV_DEVNOTIFY } else { 0 },
             hwndTarget: hwnd,
         });
         RegisterRawInputDevices(
@@ -743,6 +909,7 @@ fn main() {
         paint(hwnd);
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         update::start();
+        speech::scan_voices();
         SetTimer(hwnd, 1, 33, None);
         let mut msg: MSG = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {

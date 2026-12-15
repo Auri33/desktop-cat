@@ -42,6 +42,10 @@ final class CatView extends View {
         setContentDescription("Кот на экране");
     }
 
+    static boolean treeSelected(Context context) {
+        return prefs(context).getInt("coat",0) == NAMES.length-1;
+    }
+
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("cat", Context.MODE_PRIVATE);
     }
@@ -154,7 +158,7 @@ final class CatView extends View {
         int[] coat = COATS[prefs.getInt("coat",0)];
         boolean reader = coat[0] == 0xffd600;
         boolean rose = coat[0] == 0x252731;
-        boolean tree = coat[0] == 0x246442;
+        boolean tree = treeSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
