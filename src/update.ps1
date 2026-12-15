@@ -1,4 +1,7 @@
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1"
+Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management/Microsoft.PowerShell.Management.psd1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repo = $env:DESKTOP_CAT_UPDATE_REPO
 $version = [version]$env:DESKTOP_CAT_UPDATE_VERSION
@@ -45,10 +48,15 @@ while (!$parent.HasExited) {
             return
         }
     } catch {
-        # The installed executable remains usable. Retry on the next launch or scheduled check.
+        try {
+            $logDirectory = Join-Path $env:LOCALAPPDATA DesktopCat
+            [void][IO.Directory]::CreateDirectory($logDirectory)
+            [IO.File]::WriteAllText((Join-Path $logDirectory update.log),$_.Exception.Message)
+        } catch {
+            # Diagnostics must not interrupt the updater.
+        }
     } finally {
         if ($staged) { Remove-Item -LiteralPath $staged -ErrorAction SilentlyContinue }
     }
     if ($parent.WaitForExit(21600000)) { break }
 }
-
