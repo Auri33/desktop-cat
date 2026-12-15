@@ -26,6 +26,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
+    private static final int IMPORT_RADIO = 2;
     private SharedPreferences prefs;
     private LinearLayout content;
     private static final int NONE = 0, WAIT_TYPING = 1, WAIT_OVERLAY = 2, WAIT_OVERLAY_ONLY = 3;
@@ -65,6 +66,7 @@ public final class MainActivity extends Activity {
         content.addView(tryTyping);
         button("Показать поверх приложений",this::overlay);
         button("Скрыть кота поверх приложений",() -> stopService(new Intent(this,OverlayService.class)));
+        button("Спотифон — радио",this::radioOptions);
         button("Окрас",() -> options("Окрас",CatView.NAMES,"coat",0,false));
         button("Размер плавающего кота",() -> options("Размер",new String[]{"Мини","Маленький","Большой"},"size",1,true));
         button("Прозрачность плавающего кота",() -> options("Прозрачность",
@@ -181,6 +183,57 @@ public final class MainActivity extends Activity {
         content.addView(toggle);
     }
 
+    private void radioOptions() {
+        RadioStations.Station current = RadioStations.selected(this);
+        new AlertDialog.Builder(this).setTitle("Спотифон — радио")
+            .setItems(new String[]{RadioService.active ? "Остановить радио" : "Включить "+(current == null ? "радио" : current.name),
+                "Выбрать станцию","Импортировать M3U / M3U8","Громкость радио"},(dialog,choice) -> {
+                if (choice == 0) RadioService.toggle(this);
+                else if (choice == 1) chooseStation();
+                else if (choice == 2) {
+                    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(picker,IMPORT_RADIO);
+                } else {
+                    options("Громкость радио",RadioStations.VOLUME_LABELS,"radio_volume",2,false);
+                }
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    private void chooseStation() {
+        List<RadioStations.Station> stations = RadioStations.stations(this);
+        if (stations.isEmpty()) return;
+        String[] labels = new String[stations.size()];
+        for (int i=0; i<stations.size(); i++) labels[i] = stations.get(i).name;
+        new AlertDialog.Builder(this).setTitle("Радиостанции")
+            .setItems(labels,(dialog,index) -> {
+                prefs.edit().putString("radio_station",stations.get(index).url)
+                    .putInt("coat",CatView.RADIO_COAT).apply();
+                RadioService.start(this);
+                preview.invalidate();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request != IMPORT_RADIO || result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        new Thread(() -> {
+            boolean imported = false;
+            try {
+                imported = RadioStations.importPlaylist(this,uri);
+            } catch (java.io.IOException | RuntimeException ignored) {
+                // A provider can revoke access between selection and reading.
+            }
+            final boolean success = imported;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (success) chooseStation();
+                else Toast.makeText(this,"Не найдено станций с прямыми ссылками HTTP(S)",Toast.LENGTH_LONG).show();
+            });
+        },"desktop-cat-m3u-import").start();
+    }
+
     private void voiceOptions() {
         new AlertDialog.Builder(this).setTitle("Настройки голоса")
             .setItems(new String[]{"Скорость","Высота","Громкость","Движок TTS","Русский голос","Английский голос"},(dialog,field) -> {
@@ -249,6 +302,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title)
             .setSingleChoiceItems(values,prefs.getInt(key,fallback),(dialog,selection) -> {
                 prefs.edit().putInt(key,selection).apply();
+                if ("radio_volume".equals(key)) RadioService.volumeChanged(this);
                 dialog.dismiss();
                 if (refreshOverlay && OverlayService.visible) startForegroundService(new Intent(this,OverlayService.class));
                 preview.invalidate();

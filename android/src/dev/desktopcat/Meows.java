@@ -18,6 +18,7 @@ final class Meows {
     private static final Random random = new Random();
     private static final List<Integer> cats = new ArrayList<>();
     private static final List<Integer> bells = new ArrayList<>();
+    private static final List<Integer> griffin = new ArrayList<>();
     private static final Map<Integer,List<Integer>> loading = new HashMap<>();
     private static SoundPool pool;
     private static int previousSample;
@@ -45,12 +46,13 @@ final class Meows {
                 play(app,true);
             }
         });
-        load(context,"meow/meow-",cats);
-        load(context,"holiday/bells-",bells);
+        load(context,"meow/meow-",cats,4);
+        load(context,"holiday/bells-",bells,4);
+        load(context,"griffin/voice-",griffin,11);
     }
 
-    private static void load(Context context,String prefix,List<Integer> pack) {
-        for (int i=1; i<=4; i++) {
+    private static void load(Context context,String prefix,List<Integer> pack,int count) {
+        for (int i=1; i<=count; i++) {
             try (AssetFileDescriptor wav = context.getAssets().openFd(prefix+i+".wav")) {
                 int sample = pool.load(wav,1);
                 if (sample != 0) loading.put(sample,pack);
@@ -68,6 +70,7 @@ final class Meows {
     }
 
     static void key(Context context) {
+        if (CatView.radioSelected(context)) return;
         if (!CatView.prefs(context).getBoolean("meow_key",false) ||
             CatView.prefs(context).getBoolean("privacy",false)) return;
         prepare(context);
@@ -75,6 +78,7 @@ final class Meows {
     }
 
     private static List<Integer> samples(Context context) {
+        if (CatView.griffinSelected(context)) return griffin;
         return CatView.treeSelected(context) ? bells : cats;
     }
 
@@ -94,7 +98,7 @@ final class Meows {
         if (stream != 0) {
             previousSample = sample;
             playedAt = now;
-            playingDuration = ready == bells ? 840 : LONGEST_CLIP_MS;
+            playingDuration = ready == griffin ? 2500 : ready == bells ? 840 : LONGEST_CLIP_MS;
         }
     }
 }

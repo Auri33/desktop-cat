@@ -16,9 +16,23 @@ const BELLS: [&[u8]; 4] = [
     include_bytes!("../assets/holiday/bells-4.wav"),
 ];
 
+const GRIFFIN: [&[u8]; 11] = [
+    include_bytes!("../assets/griffin/voice-1.wav"),
+    include_bytes!("../assets/griffin/voice-2.wav"),
+    include_bytes!("../assets/griffin/voice-3.wav"),
+    include_bytes!("../assets/griffin/voice-4.wav"),
+    include_bytes!("../assets/griffin/voice-5.wav"),
+    include_bytes!("../assets/griffin/voice-6.wav"),
+    include_bytes!("../assets/griffin/voice-7.wav"),
+    include_bytes!("../assets/griffin/voice-8.wav"),
+    include_bytes!("../assets/griffin/voice-9.wav"),
+    include_bytes!("../assets/griffin/voice-10.wav"),
+    include_bytes!("../assets/griffin/voice-11.wav"),
+];
+
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
-static QUIETER_CLIPS: [[OnceLock<[Vec<u8>; 4]>; 3]; 2] =
-    [const { [const { OnceLock::new() }; 3] }; 2];
+static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; 3] =
+    [const { [const { OnceLock::new() }; 3] }; 3];
 
 fn quieter_wav(source: &[u8], percent: u8) -> Vec<u8> {
     let mut wav = source.to_vec();
@@ -42,13 +56,13 @@ fn quieter_wav(source: &[u8], percent: u8) -> Vec<u8> {
     wav
 }
 
-pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, festive: bool) {
+pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, pack: usize) {
     if volume == 0 {
         return;
     }
-    let pack = usize::from(festive);
-    let clips = if festive { BELLS } else { MEOWS };
-    let start = pack * clips.len();
+
+    let clips: &[&[u8]] = [&MEOWS[..], &BELLS[..], &GRIFFIN[..]][pack];
+    let start = pack * 16;
     let last = previous
         .and_then(|id| id.checked_sub(start))
         .filter(|&id| id < clips.len());
@@ -59,8 +73,12 @@ pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, festiv
     let sample = if volume == VOLUMES.len() - 1 {
         clips[index]
     } else {
-        &QUIETER_CLIPS[pack][volume - 1]
-            .get_or_init(|| clips.map(|wav| quieter_wav(wav, VOLUMES[volume])))[index]
+        &QUIETER_CLIPS[pack][volume - 1].get_or_init(|| {
+            clips
+                .iter()
+                .map(|wav| quieter_wav(wav, VOLUMES[volume]))
+                .collect()
+        })[index]
     };
     // The sample buffers remain valid for the duration of async playback.
     if unsafe { PlaySoundW(sample.as_ptr().cast(), null_mut(), flags) } != 0 {

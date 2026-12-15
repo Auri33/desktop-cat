@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod art;
+mod radio;
 mod sound;
 mod speech;
 mod update;
@@ -38,7 +39,9 @@ const DESK: [u32; 3] = [0x363049, 0xffecd4, 0xf9aa77];
 const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
 const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
 const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
-const COATS: [(&str, u32, u32, u32); 18] = [
+const GRIFFIN_COAT: [u32; 3] = [0xe8a68f, 0xf3cbad, 0xfffefd];
+const RADIO_COAT: [u32; 3] = [0x9e5e37, 0xf3ddad, 0xffc971];
+const COATS: [(&str, u32, u32, u32); 20] = [
     ("Уголёк", 0x323049, 0x4c4563, 0xceea89),
     ("Янтарь", 0x29232c, 0x514150, 0xffbd66),
     ("Рыжик", 0xd88745, 0xffd294, 0x769c63),
@@ -67,6 +70,8 @@ const COATS: [(&str, u32, u32, u32); 18] = [
         ROSE_COAT[2],
     ),
     ("Ёлка с гирляндой", TREE_COAT[0], TREE_COAT[1], TREE_COAT[2]),
+    ("Гриффин", GRIFFIN_COAT[0], GRIFFIN_COAT[1], GRIFFIN_COAT[2]),
+    ("Спотифон", RADIO_COAT[0], RADIO_COAT[1], RADIO_COAT[2]),
 ];
 
 struct State {
@@ -94,6 +99,10 @@ struct State {
     meow_on_click: bool,
     meow_on_key: bool,
     meow_volume: usize,
+    radio_volume: usize,
+    station_index: usize,
+    stations: Vec<radio::Station>,
+    radio_player: Option<radio::Player>,
     held_keys: HashSet<(usize, u16, u16)>,
     last_meow: Option<usize>,
     speaker: Option<speech::Speaker>,
@@ -128,11 +137,18 @@ impl State {
             meow_on_click: true,
             meow_on_key: false,
             meow_volume: sound::VOLUMES.len() - 1,
+            radio_volume: 2,
+            station_index: 0,
+            stations: radio::defaults(),
+            radio_player: None,
             held_keys: HashSet::new(),
             last_meow: None,
             speaker: None,
             position: None,
         };
+        if let Ok(imported) = radio::load(&settings().with_file_name("stations.m3u")) {
+            s.stations.extend(imported);
+        }
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
                 for (index, key) in ["voice-ru ", "voice-en "].into_iter().enumerate() {
@@ -147,6 +163,21 @@ impl State {
                                 s.voice_levels[field] = index;
                             }
                         }
+                    }
+                    continue;
+                }
+                if let Some(value) = line.strip_prefix("radio ") {
+                    let mut values = value
+                        .split_whitespace()
+                        .filter_map(|value| value.parse::<usize>().ok());
+                    if let Some(index) = values.next().filter(|&index| index < s.stations.len()) {
+                        s.station_index = index;
+                    }
+                    if let Some(volume) = values
+                        .next()
+                        .filter(|&volume| volume < radio::VOLUMES.len())
+                    {
+                        s.radio_volume = volume;
                     }
                     continue;
                 }
@@ -239,6 +270,50 @@ impl State {
         }
     }
 
+    fn sound_pack(&self) -> usize {
+        match &self.colors[..3] {
+            color if color == TREE_COAT => 1,
+            color if color == GRIFFIN_COAT => 2,
+            _ => 0,
+        }
+    }
+
+    fn start_radio(&mut self, index: usize) {
+        self.radio_player = None;
+        self.station_index = index;
+        self.radio_player =
+            radio::Player::start(&self.stations[index], radio::VOLUMES[self.radio_volume]).ok();
+    }
+
+    fn import_radio(&mut self, path: &std::path::Path) -> bool {
+        let Ok(incoming) = radio::load(path) else {
+            return false;
+        };
+        if incoming.is_empty() {
+            return false;
+        }
+        let mut stations = self.stations.clone();
+        let defaults = radio::defaults().len();
+        for station in incoming {
+            if stations.len() >= defaults + radio::MAX_STATIONS {
+                break;
+            }
+            if !stations.iter().any(|existing| existing.url == station.url) {
+                stations.push(station);
+            }
+        }
+        if radio::save(
+            &settings().with_file_name("stations.m3u"),
+            &stations[defaults..],
+        )
+        .is_err()
+        {
+            return false;
+        }
+        self.stations = stations;
+        true
+    }
+
     fn now(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
     }
@@ -273,6 +348,10 @@ impl State {
         if !self.meow_on_click {
             data.push_str("meow click off\n");
         }
+        data.push_str(&format!(
+            "radio {} {}\n",
+            self.station_index, self.radio_volume
+        ));
         if self.meow_volume != sound::VOLUMES.len() - 1 {
             data.push_str(&format!("meow-volume {}\n", self.meow_volume));
         }
@@ -519,6 +598,39 @@ unsafe fn menu(hwnd: HWND) {
             );
         }
         submenu(root, meow, "Громкость мяуканья");
+        let radio_menu = CreatePopupMenu();
+        add(
+            radio_menu,
+            43000,
+            if s.radio_player.as_ref().is_some_and(radio::Player::active) {
+                "Остановить радио"
+            } else {
+                "Включить выбранную станцию"
+            },
+            false,
+        );
+        add(radio_menu, 43001, "Импорт M3U…", false);
+        let stations = CreatePopupMenu();
+        for (index, station) in s.stations.iter().enumerate() {
+            add(
+                stations,
+                43100 + index,
+                &station.name.replace('&', "&&"),
+                s.station_index == index,
+            );
+        }
+        submenu(radio_menu, stations, "Станции");
+        let volumes = CreatePopupMenu();
+        for (index, percent) in radio::VOLUMES.iter().enumerate() {
+            add(
+                volumes,
+                43010 + index,
+                &format!("{percent} %"),
+                s.radio_volume == index,
+            );
+        }
+        submenu(radio_menu, volumes, "Громкость радио");
+        submenu(root, radio_menu, "Спотифон — радио");
         add(root, 2, "Закрыть глаза", s.private);
         AppendMenuW(root, MF_SEPARATOR, 0, null());
         add(root, 3, "Выход", false);
@@ -539,6 +651,35 @@ unsafe fn menu(hwnd: HWND) {
     DestroyMenu(root);
     if id == 3 {
         DestroyWindow(hwnd);
+        return;
+    }
+    if id == 43001 {
+        let mut filename = [0u16; 1024];
+        let filter = wide("M3U / M3U8\0*.m3u;*.m3u8\0");
+        let mut dialog: OPENFILENAMEW = zeroed();
+        dialog.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+        dialog.hwndOwner = hwnd;
+        dialog.lpstrFilter = filter.as_ptr();
+        dialog.lpstrFile = filename.as_mut_ptr();
+        dialog.nMaxFile = filename.len() as u32;
+        dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
+        if GetOpenFileNameW(&mut dialog) != 0 {
+            use std::os::windows::ffi::OsStringExt;
+            let end = filename
+                .iter()
+                .position(|&unit| unit == 0)
+                .unwrap_or(filename.len());
+            let path = PathBuf::from(std::ffi::OsString::from_wide(&filename[..end]));
+            if !STATE.with(|cell| cell.borrow_mut().import_radio(&path)) {
+                MessageBoxW(
+                    hwnd,
+                    wide("Не удалось импортировать. Нужен плейлист с прямыми ссылками HTTP(S).")
+                        .as_ptr(),
+                    wide("Спотифон").as_ptr(),
+                    MB_OK | MB_ICONWARNING,
+                );
+            }
+        }
         return;
     }
     if (60..66).contains(&id) {
@@ -604,6 +745,28 @@ unsafe fn menu(hwnd: HWND) {
                     .and_then(|index| speech::voices(language).get(index));
                 s.voice_names[language] = name.cloned().unwrap_or_default();
                 s.speaker = None;
+            }
+            43000 => {
+                if s.radio_player.as_ref().is_some_and(radio::Player::active) {
+                    s.radio_player = None;
+                } else {
+                    let index = s.station_index;
+                    s.start_radio(index);
+                }
+            }
+            43010..=43014 => {
+                s.radio_volume = (id - 43010) as usize;
+                let volume = radio::VOLUMES[s.radio_volume];
+                if let Some(player) = &mut s.radio_player {
+                    player.volume(volume);
+                }
+            }
+            43100..=43201 => {
+                let index = (id - 43100) as usize;
+                if index < s.stations.len() {
+                    s.colors[..3].copy_from_slice(&RADIO_COAT);
+                    s.start_radio(index);
+                }
             }
             100.. => {
                 if let Some(&profile) = s.profiles.get((id - 100) as usize) {
@@ -749,10 +912,13 @@ unsafe fn input(l: LPARAM) {
                     if s.speech_enabled {
                         s.speak(character);
                     }
-                    if s.meow_on_key && speech::letter_name(character).is_some() {
+                    if s.meow_on_key
+                        && s.colors[..3] != RADIO_COAT
+                        && speech::letter_name(character).is_some()
+                    {
                         let volume = s.meow_volume;
-                        let festive = s.colors[..3] == TREE_COAT;
-                        sound::play(&mut s.last_meow, false, volume, festive);
+                        let pack = s.sound_pack();
+                        sound::play(&mut s.last_meow, false, volume, pack);
                     }
                 }
             }
@@ -807,10 +973,21 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
             {
                 STATE.with(|cell| {
                     let mut state = cell.borrow_mut();
-                    if state.meow_on_click {
+                    if state.colors[..3] == RADIO_COAT {
+                        if state
+                            .radio_player
+                            .as_ref()
+                            .is_some_and(radio::Player::active)
+                        {
+                            state.radio_player = None;
+                        } else {
+                            let index = state.station_index;
+                            state.start_radio(index);
+                        }
+                    } else if state.meow_on_click {
                         let volume = state.meow_volume;
-                        let festive = state.colors[..3] == TREE_COAT;
-                        sound::play(&mut state.last_meow, true, volume, festive);
+                        let pack = state.sound_pack();
+                        sound::play(&mut state.last_meow, true, volume, pack);
                     }
                 });
             }

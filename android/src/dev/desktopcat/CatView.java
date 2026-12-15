@@ -5,20 +5,25 @@ import android.content.SharedPreferences;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.view.View;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayDeque;
 
 final class CatView extends View {
     private static final String[] EN = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
     private static final String[] RU = {"1234567890", "ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮЁ"};
+    static final int RADIO_COAT = 19;
     static final String[] NAMES = {"Уголёк","Янтарь","Рыжик","Калико","Серый с белым","Серебро","Мокко",
-        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках","Чёрный кот с розой","Ёлка с гирляндой"};
+        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках","Чёрный кот с розой","Ёлка с гирляндой","Гриффин","Спотифон"};
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
         {0x9d816e,0xe9c9ae,0x8cceee},{0x7886a6,0xa9b8d5,0x8ddde8},{0xe6a692,0xffdcbd,0xa0c679},
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
         {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df},
-        {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a}
+        {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a},{0xe8a68f,0xf3cbad,0xfffefd},{0x9e5e37,0xf3ddad,0xffc971}
     };
+    private static Bitmap griffin;
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
     private static char active;
@@ -42,8 +47,16 @@ final class CatView extends View {
         setContentDescription("Кот на экране");
     }
 
+    static boolean radioSelected(Context context) {
+        return prefs(context).getInt("coat",0) == RADIO_COAT;
+    }
+
     static boolean treeSelected(Context context) {
-        return prefs(context).getInt("coat",0) == NAMES.length-1;
+        return prefs(context).getInt("coat",0) == 17;
+    }
+
+    static boolean griffinSelected(Context context) {
+        return prefs(context).getInt("coat",0) == 18;
     }
 
     static SharedPreferences prefs(Context context) {
@@ -109,7 +122,8 @@ final class CatView extends View {
     }
 
     void pet() {
-        Meows.tap(getContext());
+        if (radioSelected(getContext())) RadioService.toggle(getContext());
+        else Meows.tap(getContext());
         petted = activity = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -159,11 +173,20 @@ final class CatView extends View {
         boolean reader = coat[0] == 0xffd600;
         boolean rose = coat[0] == 0x252731;
         boolean tree = treeSelected(getContext());
+        boolean character = griffinSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
+        if (radioSelected(getContext())) {
+            drawRadio(c,t);
+            c.restore();
+            if (isShown()) postInvalidateDelayed(80);
+            return;
+        }
         if (tree) {
             drawTree(c,reach>0,right);
+        } else if (character) {
+            drawGriffin(c,dy,reach>0);
         } else {
             curve(c,131,125,170,141,157,94+tail,182,105+tail,16,fur);
             oval(c,181,105+tail,12,12,mark);
@@ -243,7 +266,7 @@ final class CatView extends View {
         c.drawRoundRect(72,187,136,194,1,1,p);
         if (active == ' ') { keyX = 104; keyY = 191; }
         for (int dir : new int[]{-1,1}) {
-            if (tree) break;
+            if (tree || character) break;
             float x = 101+dir*23, y = 134;
             boolean tapped = (dir == 1) == right && reach > 0;
             float endX = tapped ? x+(keyX-x)*reach : x;
@@ -335,5 +358,80 @@ final class CatView extends View {
         oval(c,162,mouth+9,12,12,0xe94e67);
         oval(c,155,mouth+7,10,9,0xaf2646);
         oval(c,156,mouth+5,5,4,0xf9768a);
+    }
+    private void drawGriffin(Canvas canvas,float y,boolean typing) {
+        if (griffin == null) griffin = loadGriffin();
+        if (griffin == null) return;
+        float width = 151f*griffin.getWidth()/griffin.getHeight();
+        p.setFilterBitmap(true);
+        canvas.save();
+        if (typing) canvas.rotate(right ? 3f : -3f,104,125);
+        canvas.drawBitmap(griffin,null,new RectF(104-width/2,y,104+width/2,y+151f),p);
+        canvas.restore();
+    }
+
+    private Bitmap loadGriffin() {
+        try (InputStream input = getContext().getAssets().open("griffin/portrait.png")) {
+            Bitmap original = BitmapFactory.decodeStream(input);
+            if (original == null) return null;
+            int width = original.getWidth(), height = original.getHeight();
+            int[] pixels = new int[width*height];
+            original.getPixels(pixels,0,width,0,0,width,height);
+            original.recycle();
+            ArrayDeque<Integer> edge = new ArrayDeque<>();
+            for (int x=0; x<width; x++) {
+                edge.push(x);
+                edge.push((height-1)*width+x);
+            }
+            for (int row=1; row<height-1; row++) {
+                edge.push(row*width);
+                edge.push(row*width+width-1);
+            }
+            while (!edge.isEmpty()) {
+                int i = edge.pop();
+                int rgb = pixels[i];
+                if (Color.alpha(rgb) == 0 || Color.red(rgb) < 238 || Color.green(rgb) < 238 || Color.blue(rgb) < 238) continue;
+                pixels[i] = 0;
+                if (i%width > 0) edge.push(i-1);
+                if (i%width+1 < width) edge.push(i+1);
+                if (i >= width) edge.push(i-width);
+                if (i+width < pixels.length) edge.push(i+width);
+            }
+            return Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888);
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+    private void drawRadio(Canvas c,float time) {
+        path.reset();
+        path.moveTo(41,87);
+        path.lineTo(50,33);
+        path.lineTo(158,33);
+        path.lineTo(171,87);
+        path.close();
+        color(0x814322);
+        c.drawPath(path,p);
+        line(c,48,34,160,34,6,0xe4a45a);
+        oval(c,104,79,90,19,0x282530);
+        oval(c,104,79,30,8,0xae5242);
+        color(0x9b5631);
+        c.drawRoundRect(31,80,177,183,7,7,p);
+        color(0xf0cd91);
+        c.drawRoundRect(39,88,169,174,4,4,p);
+        color(0xe9c487);
+        c.drawRect(43,92,165,141,p);
+        for (int y=98; y<=134; y+=6) line(c,47,y,161,y,1,0xc39561);
+        color(0x37323b);
+        c.drawRoundRect(44,144,164,164,3,3,p);
+        for (int x : new int[]{57,151}) {
+            oval(c,x,153,14,14,0x603e36);
+            oval(c,x,153,10,10,0xffe6ad);
+        }
+        line(c,71,153,137,153,2,RadioService.playing ? 0xffcf70 : 0x806854);
+        for (int i=0; i<5; i++) {
+            float x=88+i*8;
+            float height=RadioService.playing ? 5+(float)Math.abs(Math.sin(time*8+i))*14 : 4;
+            line(c,x,154,x,154-height,2,0xffcb72);
+        }
     }
 }

@@ -74,6 +74,7 @@ impl Canvas<'_> {
     }
 }
 thread_local! {
+    static GRIFFIN: Pixmap = griffin_sprite();
     static FONT: Option<fontdue::Font> = {
         let root = std::env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into());
         std::fs::read(std::path::PathBuf::from(root).join("Fonts/segoeui.ttf")).ok()
@@ -117,6 +118,8 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         transform: Transform::from_scale(side / 208., side / 208.),
     };
     let [fur, mark, iris, base, key, mouse] = s.colors;
+    let radio = s.colors[..3] == super::RADIO_COAT;
+    let griffin = s.colors[..3] == super::GRIFFIN_COAT;
     let tree = s.colors[..3] == super::TREE_COAT;
     let rose = s.colors[..3] == super::ROSE_COAT;
     let reader = s.colors[..3] == super::READER_COAT;
@@ -149,8 +152,20 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
             0.
         };
 
+    if radio {
+        draw_spotiphone(
+            &mut c,
+            s.radio_player
+                .as_ref()
+                .is_some_and(super::radio::Player::playing),
+            time,
+        );
+        return;
+    }
     if tree {
         draw_tree(&mut c, typing || click, s.tree_phase);
+    } else if griffin {
+        draw_griffin(&mut c, side, breath, typing, s.paw);
     } else {
         let mut tail = PathBuilder::new();
         tail.move_to(132., 124.);
@@ -315,7 +330,10 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         if scroll { 0xfff0cc } else { 0x443347 },
     );
 
-    for (right, x) in [(false, 78.), (true, 125.)].into_iter().filter(|_| !tree) {
+    for (right, x) in [(false, 78.), (true, 125.)]
+        .into_iter()
+        .filter(|_| !tree && !griffin)
+    {
         let (mut end_x, mut end_y) = (x, 135.);
         if (click || scroll) && !right {
             (end_x, end_y) = (23., 155.);
@@ -444,5 +462,105 @@ fn draw_tree(c: &mut Canvas<'_>, flashing: bool, phase: bool) {
             }
             index += 1;
         }
+    }
+}
+
+fn griffin_sprite() -> Pixmap {
+    let mut sprite = Pixmap::decode_png(include_bytes!("../assets/griffin/portrait.png"))
+        .expect("embedded Griffin PNG");
+    let (width, height) = (sprite.width() as usize, sprite.height() as usize);
+    let mut open = Vec::from_iter((0..width).flat_map(|x| [x, (height - 1) * width + x]));
+    open.extend((1..height - 1).flat_map(|y| [y * width, y * width + width - 1]));
+    let data = sprite.data_mut();
+    while let Some(index) = open.pop() {
+        let pixel = &mut data[index * 4..index * 4 + 4];
+        if pixel[3] == 0 || pixel[..3].iter().any(|&value| value < 238) {
+            continue;
+        }
+        pixel.fill(0);
+        let x = index % width;
+        if x > 0 {
+            open.push(index - 1);
+        }
+        if x + 1 < width {
+            open.push(index + 1);
+        }
+        if index >= width {
+            open.push(index - width);
+        }
+        if index + width < width * height {
+            open.push(index + width);
+        }
+    }
+    sprite
+}
+
+fn draw_griffin(c: &mut Canvas<'_>, side: f32, breath: f32, typing: bool, right: bool) {
+    GRIFFIN.with(|sprite| {
+        let unit = side / 208.;
+        let scale = 151. * unit / sprite.height() as f32;
+        let x = (side - sprite.width() as f32 * scale) / 2.;
+        let lean = if typing {
+            if right {
+                3.
+            } else {
+                -3.
+            }
+        } else {
+            0.
+        };
+        let transform = Transform::from_row(scale, 0., 0., scale, x, breath * unit)
+            .post_concat(Transform::from_rotate_at(lean, side / 2., 125. * unit));
+        let paint = PixmapPaint {
+            quality: FilterQuality::Bicubic,
+            ..PixmapPaint::default()
+        };
+        c.pix
+            .draw_pixmap(0, 0, sprite.as_ref(), &paint, transform, None);
+    });
+}
+
+fn draw_spotiphone(c: &mut Canvas<'_>, playing: bool, time: f32) {
+    let mut lid = PathBuilder::new();
+    lid.move_to(41., 87.);
+    lid.line_to(50., 33.);
+    lid.line_to(158., 33.);
+    lid.line_to(171., 87.);
+    lid.close();
+    c.path(lid, 0x814322);
+    c.line(0xe4a45a, 6., &[(48., 34.), (160., 34.)]);
+    c.oval(104., 79., 90., 19., 0x282530);
+    c.oval(104., 79., 30., 8., 0xae5242);
+
+    for (x, y, w, h, color) in [
+        (31., 80., 146., 103., 0x9b5631),
+        (39., 88., 130., 86., 0xf0cd91),
+        (43., 92., 122., 49., 0xe9c487),
+        (44., 144., 120., 20., 0x37323b),
+    ] {
+        let mut layer = PathBuilder::new();
+        layer.push_rect(Rect::from_xywh(x, y, w, h).unwrap());
+        c.path(layer, color);
+    }
+    for y in [98., 104., 110., 116., 122., 128., 134.] {
+        c.line(0xc39561, 1., &[(47., y), (161., y)]);
+    }
+    for x in [57., 151.] {
+        c.oval(x, 153., 14., 14., 0x603e36);
+        c.oval(x, 153., 10., 10., 0xffe6ad);
+    }
+    c.line(
+        if playing { 0xffcf70 } else { 0x806854 },
+        2.,
+        &[(71., 153.), (137., 153.)],
+    );
+    for i in 0..5 {
+        let x = 88. + i as f32 * 8.;
+        let height = if playing {
+            5. + (time * 8. + i as f32).sin().abs() * 14.
+        } else {
+            4.
+        };
+        c.line(0xffcb72, 2., &[(x, 154.), (x, 154. - height)]);
     }
 }
