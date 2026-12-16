@@ -26,7 +26,12 @@ final class LetterSpeech {
         "ay","bee","cee","dee","ee","eff","gee","aitch","eye","jay","kay","ell","em","en","oh",
         "pee","queue","ar","ess","tee","you","vee","double you","ex","why","zee"
     };
-    static final String[] CONTROL_NAMES = {"Скорость","Высота","Громкость"};
+    private static final String LITHUANIAN = "aąbcčdeęėfghiįyjklmnoprsštuųūvzž";
+    private static final String[] LT_NAMES = {
+        "a","a nosinė","bė","cė","čė","dė","e","e nosinė","ė","ef","gė","ha","i","i nosinė",
+        "y ilgoji","jot","ka","el","em","en","o","pė","er","es","eš","tė","u","u nosinė",
+        "ū ilgoji","vė","zė","žė"
+    };
     static final String[] CONTROL_KEYS = {"voice_rate","voice_pitch","voice_volume"};
     static final int[][] LEVELS = {{75,100,135,165},{75,100,130},{25,50,75,100,150,200}};
     static final int[] DEFAULTS = {2,1,4};
@@ -38,7 +43,7 @@ final class LetterSpeech {
     private static boolean ready;
     private static int generation;
     private static Consumer<TextToSpeech> onReady;
-    private static List<Voice> russianVoices, englishVoices;
+    private static List<Voice> russianVoices, englishVoices, lithuanianVoices;
 
     private LetterSpeech() {}
 
@@ -77,6 +82,7 @@ final class LetterSpeech {
                 Set<Voice> installed = engine.getVoices();
                 russianVoices = offlineVoices(installed,"ru");
                 englishVoices = offlineVoices(installed,"en");
+                lithuanianVoices = offlineVoices(installed,"lt");
             } else {
                 engine.shutdown();
                 engine = null;
@@ -86,7 +92,11 @@ final class LetterSpeech {
     }
 
     static List<Voice> voices(String language) {
-        return "ru".equals(language) ? russianVoices : englishVoices;
+        switch (language) {
+            case "ru": return russianVoices;
+            case "lt": return lithuanianVoices;
+            default: return englishVoices;
+        }
     }
 
     private static List<Voice> offlineVoices(Set<Voice> voices,String language) {
@@ -112,18 +122,31 @@ final class LetterSpeech {
         return available.isEmpty() ? null : available.get(0);
     }
 
-    static void speak(Context context,char character) {
+    static void speak(Context context,char character,String inputLanguage) {
         if (!enabled(context)) return;
         prepare(context);
         char lower = Character.toLowerCase(character);
         int ru = RUSSIAN.indexOf(lower);
-        boolean latin = lower >= 'a' && lower <= 'z';
-        if (!ready || engine.isSpeaking() || (!latin && ru < 0)) return;
+        if (!ready || engine.isSpeaking()) return;
+        int lt = LITHUANIAN.indexOf(lower);
+        boolean ascii = lower >= 'a' && lower <= 'z';
+        String language, name;
+        if (lt >= 0 && (!ascii || "lt".equals(inputLanguage))) {
+            language = "lt";
+            name = LT_NAMES[lt];
+        } else if (ascii) {
+            language = "en";
+            name = EN_NAMES[lower-'a'];
+        } else if (ru >= 0) {
+            language = "ru";
+            name = RU_NAMES[ru];
+        } else {
+            return;
+        }
         SharedPreferences prefs = CatView.prefs(context);
-        Voice voice = preferredVoice(prefs,latin ? "en" : "ru");
+        Voice voice = preferredVoice(prefs,language);
         if (voice == null) return;
         if (engine.setVoice(voice) != TextToSpeech.SUCCESS) return;
-        String name = latin ? EN_NAMES[lower-'a'] : RU_NAMES[ru];
         engine.setSpeechRate(level(prefs,0)/100f);
         engine.setPitch(level(prefs,1)/100f);
         Bundle audio = new Bundle();

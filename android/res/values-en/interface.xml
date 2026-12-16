@@ -1,0 +1,131 @@
+<resources>
+    <string name="access_denied">Access denied</string>
+    <string name="accessibility_name">Cat — Typing Reaction</string>
+    <string name="allow_install_hint">Allow installation and tap Check for updates again</string>
+    <string name="allow_overlay_hint">Allow display over other apps, then return to the cat</string>
+    <string name="amber">Amber</string>
+    <string name="app_info">App info</string>
+    <string name="app_name">Screen Cat</string>
+    <string name="auto_voice">Automatic</string>
+    <string name="black_cat">Black cat with a rose</string>
+    <string name="calico">Calico</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="chocolate">Chocolate</string>
+    <string name="coal">Coal</string>
+    <string name="coat">Coat</string>
+    <string name="disable_letters">Disable letter animation</string>
+    <string name="enable_keyboard">Enable keyboard</string>
+    <string name="enable_reaction_hint">Enable Cat — Typing Reaction in Accessibility, then return here. The cat animates when a field changes. If speech is enabled, it requests a single letter before the cursor and never saves it.</string>
+    <string name="english_voice">English voice</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="fox">Little fox</string>
+    <string name="ginger">Ginger</string>
+    <string name="gray_white">Gray and white</string>
+    <string name="green">Green background</string>
+    <string name="griffin">Griffin</string>
+    <string name="hide_overlay">Hide the floating cat</string>
+    <string name="high">High</string>
+    <string name="import_error">No stations with direct HTTP(S) links found</string>
+    <string name="import_m3u">Import M3U / M3U8</string>
+    <string name="install">Install</string>
+    <string name="install_voice">Install an offline voice for this language in the selected TTS engine</string>
+    <string name="keyboard_hint">Choose Cat Keyboard to highlight individual letters.</string>
+    <string name="keyboard_name">Cat Keyboard</string>
+    <string name="language">Interface language</string>
+    <string name="large">Large</string>
+    <string name="later">Later</string>
+    <string name="lavender">Lavender</string>
+    <string name="lithuanian_voice">Lithuanian voice</string>
+    <string name="low">Low</string>
+    <string name="meow_click">Meow when the cat is tapped</string>
+    <string name="meow_key">Meow while typing</string>
+    <string name="meow_volume">Meow volume</string>
+    <string name="mid">Mid</string>
+    <string name="mini">Mini</string>
+    <string name="mint">Mint</string>
+    <string name="mocha">Mocha</string>
+    <string name="moon">Moon</string>
+    <string name="no_installer">No APK installer found</string>
+    <string name="opaque">0 % (opaque)</string>
+    <string name="open_settings">Open settings</string>
+    <string name="overlay_size">Floating cat size</string>
+    <string name="overlay_transparency">Floating cat transparency</string>
+    <string name="peach">Peach</string>
+    <string name="pitch">Pitch</string>
+    <string name="radio_eq">Spotiphone equalizer</string>
+    <string name="radio_stations">Radio stations</string>
+    <string name="radio_volume">Radio volume</string>
+    <string name="rate">Speed</string>
+    <string name="reset">Reset</string>
+    <string name="restricted_hint">Open the ⋮ menu in App info and choose Allow restricted settings. Then return to Accessibility and enable Cat — Typing Reaction.</string>
+    <string name="restricted_settings">Android restricted settings</string>
+    <string name="russian_voice">Russian voice</string>
+    <string name="select_keyboard">Choose keyboard</string>
+    <string name="select_station">Choose a station</string>
+    <string name="setup_keyboard">Set up my keyboard</string>
+    <string name="show_overlay">Show over apps</string>
+    <string name="siamese">Siamese</string>
+    <string name="silver">Silver</string>
+    <string name="size">Size</string>
+    <string name="small">Small</string>
+    <string name="snow_white">Snow White</string>
+    <string name="speech">Speak letters (RU / EN / LT)</string>
+    <string name="speech_hint">On Android 13 or later, the cat requests the single letter before the cursor when using another keyboard. Letters are never saved. An Android voice is required.</string>
+    <string name="spotiphone">Spotiphone</string>
+    <string name="spotiphone_radio">Spotiphone radio</string>
+    <string name="stop_radio">Stop radio</string>
+    <string name="system_default">System default</string>
+    <string name="transparency">Transparency</string>
+    <string name="tree">Christmas tree with lights</string>
+    <string name="tts_engine">TTS engine</string>
+    <string name="tts_unavailable">TTS engine unavailable</string>
+    <string name="typing_hint">Try typing here</string>
+    <string name="typing_reaction">Typing reaction</string>
+    <string name="up_to_date">The latest version is installed</string>
+    <string name="update_downloaded">The update was downloaded from GitHub Releases.</string>
+    <string name="update_failed">Could not check for updates</string>
+    <string name="version_available">Version %1$s is available</string>
+    <string name="voice_settings">Voice settings</string>
+    <string name="volume">Volume</string>
+    <string name="yellow_cat">Yellow cat with glasses</string>
+    <string-array name="coat_names">
+        <item>@string/coal</item>
+        <item>@string/amber</item>
+        <item>@string/ginger</item>
+        <item>@string/calico</item>
+        <item>@string/gray_white</item>
+        <item>@string/silver</item>
+        <item>@string/mocha</item>
+        <item>@string/moon</item>
+        <item>@string/peach</item>
+        <item>@string/siamese</item>
+        <item>@string/snow_white</item>
+        <item>@string/chocolate</item>
+        <item>@string/lavender</item>
+        <item>@string/fox</item>
+        <item>@string/mint</item>
+        <item>@string/yellow_cat</item>
+        <item>@string/black_cat</item>
+        <item>@string/tree</item>
+        <item>@string/griffin</item>
+        <item>@string/spotiphone</item>
+    </string-array>
+    <string-array name="eq_bands">
+        <item>@string/low</item>
+        <item>@string/mid</item>
+        <item>@string/high</item>
+    </string-array>
+    <string-array name="eq_levels">
+        <item>−6 dB</item>
+        <item>−3 dB</item>
+        <item>0 dB</item>
+        <item>+3 dB</item>
+        <item>+6 dB</item>
+    </string-array>
+    <string name="typing_on">Typing reaction: enabled</string>
+    <string name="typing_off">Typing reaction: disabled</string>
+    <string name="overlay_on">Display over apps: allowed</string>
+    <string name="overlay_off">Display over apps: denied</string>
+    <string name="play_radio">Play radio</string>
+    <string name="play_station">Play %1$s</string>
+</resources>

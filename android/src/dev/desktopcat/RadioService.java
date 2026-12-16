@@ -21,8 +21,6 @@ import java.io.IOException;
 public final class RadioService extends Service {
     private static final String CHANNEL = "desktop_cat_radio";
     private static final int NOTIFICATION = 2;
-    static final String[] EQ_NAMES = {"Низкие","Средние","Высокие"};
-    static final String[] EQ_LABELS = {"−6 дБ","−3 дБ","0 дБ","+3 дБ","+6 дБ"};
     static boolean active;
     static boolean playing;
     private MediaPlayer player;

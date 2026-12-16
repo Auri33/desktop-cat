@@ -1,0 +1,131 @@
+<resources>
+    <string name="access_denied">Prieiga uždrausta</string>
+    <string name="accessibility_name">Katinas – reakcija į rašymą</string>
+    <string name="allow_install_hint">Leiskite įdiegti ir dar kartą palieskite „Tikrinti naujinimus“</string>
+    <string name="allow_overlay_hint">Leiskite rodyti virš kitų programų ir grįžkite prie katino</string>
+    <string name="amber">Gintaras</string>
+    <string name="app_info">Programos informacija</string>
+    <string name="app_name">Katinas ekrane</string>
+    <string name="auto_voice">Automatiškai</string>
+    <string name="black_cat">Juodas katinas su rože</string>
+    <string name="calico">Trispalvis</string>
+    <string name="check_updates">Tikrinti naujinimus</string>
+    <string name="chocolate">Šokoladas</string>
+    <string name="coal">Angliukas</string>
+    <string name="coat">Kailio spalva</string>
+    <string name="disable_letters">Išjungti raidžių animaciją</string>
+    <string name="enable_keyboard">Įjungti klaviatūrą</string>
+    <string name="enable_reaction_hint">Pritaikymo neįgaliesiems nustatymuose įjunkite „Katinas – reakcija į rašymą“ ir grįžkite čia. Pasikeitus laukui, katinas juda. Įjungus tarimą, jis užklausia vienos raidės prieš žymeklį ir jos neišsaugo.</string>
+    <string name="english_voice">Angliškas balsas</string>
+    <string name="equalizer">Glodintuvas</string>
+    <string name="fox">Lapiukas</string>
+    <string name="ginger">Imbieras</string>
+    <string name="gray_white">Pilkas ir baltas</string>
+    <string name="green">Žalias fonas</string>
+    <string name="griffin">Grifinas</string>
+    <string name="hide_overlay">Paslėpti plaukiojantį katiną</string>
+    <string name="high">Aukštieji</string>
+    <string name="import_error">Nerasta stočių su tiesioginėmis HTTP(S) nuorodomis</string>
+    <string name="import_m3u">Importuoti M3U / M3U8</string>
+    <string name="install">Įdiegti</string>
+    <string name="install_voice">Pasirinktame kalbos sintezės modulyje įdiekite šios kalbos balsą, veikiantį be interneto</string>
+    <string name="keyboard_hint">Norėdami paryškinti atskiras raides, pasirinkite „Katino klaviatūra“.</string>
+    <string name="keyboard_name">Katino klaviatūra</string>
+    <string name="language">Sąsajos kalba</string>
+    <string name="large">Didelis</string>
+    <string name="later">Vėliau</string>
+    <string name="lavender">Levanda</string>
+    <string name="lithuanian_voice">Lietuviškas balsas</string>
+    <string name="low">Žemieji</string>
+    <string name="meow_click">Miaukti palietus katiną</string>
+    <string name="meow_key">Miaukti rašant</string>
+    <string name="meow_volume">Miaukimo garsumas</string>
+    <string name="mid">Vidutiniai</string>
+    <string name="mini">Mini</string>
+    <string name="mint">Mėta</string>
+    <string name="mocha">Moka</string>
+    <string name="moon">Mėnulis</string>
+    <string name="no_installer">Nerasta APK diegimo programa</string>
+    <string name="opaque">0 % (nepermatoma)</string>
+    <string name="open_settings">Atverti nustatymus</string>
+    <string name="overlay_size">Plaukiojančio katino dydis</string>
+    <string name="overlay_transparency">Plaukiojančio katino skaidrumas</string>
+    <string name="peach">Persikas</string>
+    <string name="pitch">Balso aukštis</string>
+    <string name="radio_eq">Spotifono glodintuvas</string>
+    <string name="radio_stations">Radijo stotys</string>
+    <string name="radio_volume">Radijo garsumas</string>
+    <string name="rate">Greitis</string>
+    <string name="reset">Atkurti</string>
+    <string name="restricted_hint">Programos informacijoje atverkite meniu ⋮ ir pasirinkite „Leisti apribotus nustatymus“. Tada grįžkite į pritaikymo neįgaliesiems nustatymus ir įjunkite „Katinas – reakcija į rašymą“.</string>
+    <string name="restricted_settings">Apriboti „Android“ nustatymai</string>
+    <string name="russian_voice">Rusiškas balsas</string>
+    <string name="select_keyboard">Pasirinkti klaviatūrą</string>
+    <string name="select_station">Pasirinkti stotį</string>
+    <string name="setup_keyboard">Nustatyti mano klaviatūrą</string>
+    <string name="show_overlay">Rodyti virš programų</string>
+    <string name="siamese">Siamo katinas</string>
+    <string name="silver">Sidabras</string>
+    <string name="size">Dydis</string>
+    <string name="small">Mažas</string>
+    <string name="snow_white">Snieguolė</string>
+    <string name="speech">Tarti raides (RU / EN / LT)</string>
+    <string name="speech_hint">Naudojant kitą klaviatūrą „Android 13“ ar naujesnėje sistemoje, katinas užklausia vienos raidės prieš žymeklį. Raidės neišsaugomos. Reikia įdiegto „Android“ balso.</string>
+    <string name="spotiphone">Spotifonas</string>
+    <string name="spotiphone_radio">Spotifono radijas</string>
+    <string name="stop_radio">Sustabdyti radiją</string>
+    <string name="system_default">Numatytasis sistemos</string>
+    <string name="transparency">Skaidrumas</string>
+    <string name="tree">Eglutė su girlianda</string>
+    <string name="tts_engine">Kalbos sintezės modulis</string>
+    <string name="tts_unavailable">Kalbos sintezės modulis nepasiekiamas</string>
+    <string name="typing_hint">Pabandykite čia rašyti</string>
+    <string name="typing_reaction">Reakcija į rašymą</string>
+    <string name="up_to_date">Įdiegta naujausia versija</string>
+    <string name="update_downloaded">Naujinys atsisiųstas iš „GitHub Releases“.</string>
+    <string name="update_failed">Nepavyko patikrinti naujinimų</string>
+    <string name="version_available">Pasiekiama versija %1$s</string>
+    <string name="voice_settings">Balso nustatymai</string>
+    <string name="volume">Garsumas</string>
+    <string name="yellow_cat">Geltonas katinas su akiniais</string>
+    <string-array name="coat_names">
+        <item>@string/coal</item>
+        <item>@string/amber</item>
+        <item>@string/ginger</item>
+        <item>@string/calico</item>
+        <item>@string/gray_white</item>
+        <item>@string/silver</item>
+        <item>@string/mocha</item>
+        <item>@string/moon</item>
+        <item>@string/peach</item>
+        <item>@string/siamese</item>
+        <item>@string/snow_white</item>
+        <item>@string/chocolate</item>
+        <item>@string/lavender</item>
+        <item>@string/fox</item>
+        <item>@string/mint</item>
+        <item>@string/yellow_cat</item>
+        <item>@string/black_cat</item>
+        <item>@string/tree</item>
+        <item>@string/griffin</item>
+        <item>@string/spotiphone</item>
+    </string-array>
+    <string-array name="eq_bands">
+        <item>@string/low</item>
+        <item>@string/mid</item>
+        <item>@string/high</item>
+    </string-array>
+    <string-array name="eq_levels">
+        <item>−6 dB</item>
+        <item>−3 dB</item>
+        <item>0 dB</item>
+        <item>+3 dB</item>
+        <item>+6 dB</item>
+    </string-array>
+    <string name="typing_on">Reakcija į rašymą: įjungta</string>
+    <string name="typing_off">Reakcija į rašymą: išjungta</string>
+    <string name="overlay_on">Rodymas virš programų: leidžiamas</string>
+    <string name="overlay_off">Rodymas virš programų: neleidžiamas</string>
+    <string name="play_radio">Įjungti radiją</string>
+    <string name="play_station">Leisti %1$s</string>
+</resources>

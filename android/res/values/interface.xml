@@ -1,0 +1,131 @@
+<resources>
+    <string name="access_denied">Доступ запрещён</string>
+    <string name="accessibility_name">Кот — реакция на набор</string>
+    <string name="allow_install_hint">Разрешите установку и снова нажмите «Проверить обновления»</string>
+    <string name="allow_overlay_hint">Разрешите показ поверх приложений и вернитесь к коту</string>
+    <string name="amber">Янтарь</string>
+    <string name="app_info">О приложении</string>
+    <string name="app_name">Кот на экране</string>
+    <string name="auto_voice">Автоматически</string>
+    <string name="black_cat">Чёрный кот с розой</string>
+    <string name="calico">Калико</string>
+    <string name="check_updates">Проверить обновления</string>
+    <string name="chocolate">Шоколад</string>
+    <string name="coal">Уголёк</string>
+    <string name="coat">Окрас</string>
+    <string name="disable_letters">Отключить анимацию букв</string>
+    <string name="enable_keyboard">Включить клавиатуру</string>
+    <string name="enable_reaction_hint">Включите «Кот — реакция на набор» в специальных возможностях и вернитесь сюда. Для анимации кот использует сигнал об изменении поля. Если включена озвучка, кот запрашивает одну букву перед курсором и не сохраняет её.</string>
+    <string name="english_voice">Английский голос</string>
+    <string name="equalizer">Эквалайзер</string>
+    <string name="fox">Лисёнок</string>
+    <string name="ginger">Рыжик</string>
+    <string name="gray_white">Серый с белым</string>
+    <string name="green">Зелёный фон</string>
+    <string name="griffin">Гриффин</string>
+    <string name="hide_overlay">Скрыть кота поверх приложений</string>
+    <string name="high">Высокие</string>
+    <string name="import_error">Не найдено станций с прямыми ссылками HTTP(S)</string>
+    <string name="import_m3u">Импортировать M3U / M3U8</string>
+    <string name="install">Установить</string>
+    <string name="install_voice">Установите автономный голос этого языка для выбранного движка</string>
+    <string name="keyboard_hint">Для подсветки конкретных букв можно выбрать «Клавиатуру кота».</string>
+    <string name="keyboard_name">Клавиатура кота</string>
+    <string name="language">Язык интерфейса</string>
+    <string name="large">Большой</string>
+    <string name="later">Позже</string>
+    <string name="lavender">Лаванда</string>
+    <string name="lithuanian_voice">Литовский голос</string>
+    <string name="low">Низкие</string>
+    <string name="meow_click">Мяукать при касании кота</string>
+    <string name="meow_key">Мяукать при наборе</string>
+    <string name="meow_volume">Громкость мяуканья</string>
+    <string name="mid">Средние</string>
+    <string name="mini">Мини</string>
+    <string name="mint">Мята</string>
+    <string name="mocha">Мокко</string>
+    <string name="moon">Луна</string>
+    <string name="no_installer">Не найден установщик APK</string>
+    <string name="opaque">0 % (непрозрачно)</string>
+    <string name="open_settings">Открыть настройки</string>
+    <string name="overlay_size">Размер плавающего кота</string>
+    <string name="overlay_transparency">Прозрачность плавающего кота</string>
+    <string name="peach">Персик</string>
+    <string name="pitch">Высота</string>
+    <string name="radio_eq">Эквалайзер Спотифона</string>
+    <string name="radio_stations">Радиостанции</string>
+    <string name="radio_volume">Громкость радио</string>
+    <string name="rate">Скорость</string>
+    <string name="reset">Сбросить</string>
+    <string name="restricted_hint">В сведениях о приложении откройте меню ⋮ и выберите «Разрешить ограниченные настройки». Затем снова откройте специальные возможности и включите «Кот — реакция на набор».</string>
+    <string name="restricted_settings">Ограниченные настройки Android</string>
+    <string name="russian_voice">Русский голос</string>
+    <string name="select_keyboard">Выбрать клавиатуру</string>
+    <string name="select_station">Выбрать станцию</string>
+    <string name="setup_keyboard">Настроить мою клавиатуру</string>
+    <string name="show_overlay">Показать поверх приложений</string>
+    <string name="siamese">Сиамский</string>
+    <string name="silver">Серебро</string>
+    <string name="size">Размер</string>
+    <string name="small">Маленький</string>
+    <string name="snow_white">Белоснежка</string>
+    <string name="speech">Озвучивать буквы (RU / EN / LT)</string>
+    <string name="speech_hint">Для сторонней клавиатуры на Android 13+ кот запрашивает одну букву перед курсором. Буквы не сохраняются. Нужен установленный голос Android.</string>
+    <string name="spotiphone">Спотифон</string>
+    <string name="spotiphone_radio">Спотифон — радио</string>
+    <string name="stop_radio">Остановить радио</string>
+    <string name="system_default">Системный по умолчанию</string>
+    <string name="transparency">Прозрачность</string>
+    <string name="tree">Ёлка с гирляндой</string>
+    <string name="tts_engine">Движок TTS</string>
+    <string name="tts_unavailable">Движок TTS недоступен</string>
+    <string name="typing_hint">Попробуйте набрать текст</string>
+    <string name="typing_reaction">Реакция на набор</string>
+    <string name="up_to_date">Установлена последняя версия</string>
+    <string name="update_downloaded">Обновление загружено из GitHub Releases.</string>
+    <string name="update_failed">Не удалось проверить обновления</string>
+    <string name="version_available">Доступна версия %1$s</string>
+    <string name="voice_settings">Настройки голоса</string>
+    <string name="volume">Громкость</string>
+    <string name="yellow_cat">Жёлтый кот в очках</string>
+    <string-array name="coat_names">
+        <item>@string/coal</item>
+        <item>@string/amber</item>
+        <item>@string/ginger</item>
+        <item>@string/calico</item>
+        <item>@string/gray_white</item>
+        <item>@string/silver</item>
+        <item>@string/mocha</item>
+        <item>@string/moon</item>
+        <item>@string/peach</item>
+        <item>@string/siamese</item>
+        <item>@string/snow_white</item>
+        <item>@string/chocolate</item>
+        <item>@string/lavender</item>
+        <item>@string/fox</item>
+        <item>@string/mint</item>
+        <item>@string/yellow_cat</item>
+        <item>@string/black_cat</item>
+        <item>@string/tree</item>
+        <item>@string/griffin</item>
+        <item>@string/spotiphone</item>
+    </string-array>
+    <string-array name="eq_bands">
+        <item>@string/low</item>
+        <item>@string/mid</item>
+        <item>@string/high</item>
+    </string-array>
+    <string-array name="eq_levels">
+        <item>−6 дБ</item>
+        <item>−3 дБ</item>
+        <item>0 дБ</item>
+        <item>+3 дБ</item>
+        <item>+6 дБ</item>
+    </string-array>
+    <string name="typing_on">Реакция на набор: включена</string>
+    <string name="typing_off">Реакция на набор: выключена</string>
+    <string name="overlay_on">Показ поверх приложений: разрешён</string>
+    <string name="overlay_off">Показ поверх приложений: не разрешён</string>
+    <string name="play_radio">Включить радио</string>
+    <string name="play_station">Включить %1$s</string>
+</resources>

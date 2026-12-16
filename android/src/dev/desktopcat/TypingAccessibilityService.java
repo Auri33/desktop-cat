@@ -1,5 +1,8 @@
 package dev.desktopcat;
 
+import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
+
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.InputMethod;
 import android.annotation.TargetApi;
@@ -98,7 +101,12 @@ public final class TypingAccessibilityService extends AccessibilityService {
                             readingLetter = false;
                             if (result != 0 && editorGeneration == generation && latestCaret == position &&
                                 mayReadLetter && CatView.canSpeakExternal()) {
-                                LetterSpeech.speak(TypingAccessibilityService.this,result);
+                                InputMethodManager manager = getSystemService(InputMethodManager.class);
+                                InputMethodSubtype subtype = manager == null ? null : manager.getCurrentInputMethodSubtype();
+                                String locale = subtype == null ? "" : subtype.getLanguageTag();
+                                if (locale.isEmpty() && subtype != null) locale = subtype.getLocale().replace('_','-');
+                                String language = java.util.Locale.forLanguageTag(locale).getLanguage();
+                                LetterSpeech.speak(TypingAccessibilityService.this,result,language);
                             }
                         });
                     }

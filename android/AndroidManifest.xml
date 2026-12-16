@@ -11,7 +11,7 @@
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>
-    <application android:label="Кот на экране" android:theme="@android:style/Theme.Material.Light.NoActionBar"
+    <application android:label="@string/app_name" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="true" android:icon="@drawable/cat">
         <provider android:name=".UpdateProvider" android:authorities="dev.desktopcat.update"
             android:exported="false" android:grantUriPermissions="true"/>
@@ -21,11 +21,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".CatKeyboard" android:label="Клавиатура кота" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
+        <service android:name=".CatKeyboard" android:label="@string/keyboard_name" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
             <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/keyboard"/>
         </service>
-        <service android:name=".TypingAccessibilityService" android:label="Кот — реакция на набор"
+        <service android:name=".TypingAccessibilityService" android:label="@string/accessibility_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/typing_accessibility"/>

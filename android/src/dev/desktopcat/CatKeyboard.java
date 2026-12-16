@@ -20,8 +20,13 @@ import android.widget.LinearLayout;
 import java.util.Locale;
 
 public final class CatKeyboard extends InputMethodService {
-    private static final String[] EN = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
-    private static final String[] RU = {"йцукенгшщзхъ", "фывапролджэ", "ячсмитьбюё"};
+    static final String[] LANGUAGES = {"ru", "en", "lt"};
+    private static final String[] LANGUAGE_NAMES = {"Русский", "English", "Lietuvių"};
+    static final String[][] LETTER_ROWS = {
+        {"йцукенгшщзхъ", "фывапролджэ", "ячсмитьбюё"},
+        {"qwertyuiop", "asdfghjkl", "zxcvbnm"},
+        {"qwertyuiopąč", "asdfghjklęėį", "zxcvbnmšųūž"}
+    };
     private static final String[] SYMBOLS = {"@#$%&*-+()", ".,!?/:;'=\"", "_~^<>[]{}"};
     private static final String[] EMOJI_CATEGORIES = {"😊", "❤️", "🐱", "🎉"};
     private static final String[][] EMOJI = {
@@ -35,14 +40,17 @@ public final class CatKeyboard extends InputMethodService {
     private static final int ACTION = 0xffd5cfe7;
     private static final int ACCENT = 0xffcae8dc;
     private LinearLayout surface, controls;
-    private boolean russian, shift, symbols, emoji, secret;
+    private int language;
+    private boolean shift, symbols, emoji, secret;
     private int category;
     private final int[] location = new int[2];
 
     @Override public boolean onEvaluateFullscreenMode() { return false; }
 
     @Override public View onCreateInputView() {
-        russian = CatView.prefs(this).getBoolean("russian",true);
+        android.content.SharedPreferences prefs = CatView.prefs(this);
+        language = prefs.getInt("keyboard_language",prefs.getBoolean("russian",true) ? 0 : 1);
+        if (language < 0 || language >= LANGUAGES.length) language = 0;
         surface = new LinearLayout(this);
         surface.setOrientation(LinearLayout.VERTICAL);
         surface.setBackgroundColor(PANEL);
@@ -87,10 +95,10 @@ public final class CatKeyboard extends InputMethodService {
 
     private void render() {
         controls.removeAllViews();
-        CatView.layout(russian,symbols);
+        CatView.layout(language,symbols);
         LinearLayout toolbar = row(wide() ? 30 : 36);
         key(toolbar,emoji ? "АБВ" : "☺","Эмодзи",1,emoji ? ACCENT : ACTION,18,() -> { emoji=!emoji; render(); });
-        key(toolbar,russian ? "RU" : "EN","Сменить раскладку",1,ACTION,14,this::language);
+        key(toolbar,LANGUAGES[language].toUpperCase(Locale.ROOT),"Сменить раскладку",1,ACTION,14,this::language);
         key(toolbar,"Вставить","Вставить из буфера",1.5f,ACTION,14,this::paste);
         toolbar.getChildAt(2).setEnabled(!secret);
         key(toolbar,"⚙","Настройки кота",1,ACTION,18,() ->
@@ -103,10 +111,10 @@ public final class CatKeyboard extends InputMethodService {
             renderEmoji(height);
         } else {
             addCharacters(row(wide() ? 32 : 39),"1234567890",false);
-            String[] letters = symbols ? SYMBOLS : russian ? RU : EN;
+            String[] letters = symbols ? SYMBOLS : LETTER_ROWS[language];
             for (int i=0; i<letters.length; i++) {
                 LinearLayout keys = row(height);
-                if (i == 1 && !symbols && !russian) keys.setPadding(dp(16),0,dp(16),0);
+                if (i == 1 && !symbols && language == 1) keys.setPadding(dp(16),0,dp(16),0);
                 if (i == 2 && !symbols) {
                     key(keys,"⇧","Верхний регистр",1.15f,shift ? ACCENT : ACTION,21,() -> { shift=!shift; render(); });
                 }
@@ -122,9 +130,9 @@ public final class CatKeyboard extends InputMethodService {
             shift = false;
             render();
         });
-        key(bottom,russian ? "RU" : "EN","Сменить раскладку",1,ACTION,15,this::language);
+        key(bottom,LANGUAGES[language].toUpperCase(Locale.ROOT),"Сменить раскладку",1,ACTION,15,this::language);
         key(bottom,",","Запятая",0.85f,KEY,22,() -> type(","));
-        key(bottom,russian ? "Русский" : "English","Пробел",3.9f,KEY,15,() -> type(" "));
+        key(bottom,LANGUAGE_NAMES[language],"Пробел",3.9f,KEY,15,() -> type(" "));
         key(bottom,".","Точка",0.85f,KEY,22,() -> type("."));
         key(bottom,"↵","Ввод",1.3f,ACCENT,22,this::enter);
     }
@@ -156,9 +164,9 @@ public final class CatKeyboard extends InputMethodService {
     }
 
     private void language() {
-        russian=!russian;
+        language = (language+1)%LANGUAGES.length;
         emoji=false;
-        CatView.prefs(this).edit().putBoolean("russian",russian).apply();
+        CatView.prefs(this).edit().putInt("keyboard_language",language).apply();
         render();
     }
 

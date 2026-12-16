@@ -48,12 +48,12 @@ final class Updates {
                 busy = false;
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 if (version != null) {
-                    new AlertDialog.Builder(activity).setTitle("Доступна версия " + version)
-                        .setMessage("Обновление загружено из GitHub Releases.")
-                        .setNegativeButton("Позже",null)
-                        .setPositiveButton("Установить",(dialog,which) -> install()).show();
+                    new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.version_available,version))
+                        .setMessage(activity.getString(R.string.update_downloaded))
+                        .setNegativeButton(activity.getString(R.string.later),null)
+                        .setPositiveButton(activity.getString(R.string.install),(dialog,which) -> install()).show();
                 } else if (manual) {
-                    Toast.makeText(activity,error ? "Не удалось проверить обновления" : "Установлена последняя версия",
+                    Toast.makeText(activity,error ? activity.getString(R.string.update_failed) : activity.getString(R.string.up_to_date),
                         Toast.LENGTH_SHORT).show();
                 }
             });
@@ -155,7 +155,7 @@ final class Updates {
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:"+activity.getPackageName())));
-            Toast.makeText(activity,"Разрешите установку и снова нажмите «Проверить обновления»",Toast.LENGTH_LONG).show();
+            Toast.makeText(activity,activity.getString(R.string.allow_install_hint),Toast.LENGTH_LONG).show();
             return;
         }
         Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -165,7 +165,7 @@ final class Updates {
         try {
             activity.startActivity(intent);
         } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(activity,"Не найден установщик APK",Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity,activity.getString(R.string.no_installer),Toast.LENGTH_SHORT).show();
         }
     }
 }

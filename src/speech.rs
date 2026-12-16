@@ -73,8 +73,20 @@ const ENGLISH_NAMES: [&str; 26] = [
     "zee",
 ];
 
-pub fn letter_name(character: char) -> Option<(&'static str, &'static str)> {
+const LITHUANIAN: &str = "aąbcčdeęėfghiįyjklmnoprsštuųūvzž";
+const LITHUANIAN_NAMES: [&str; 32] = [
+    "a", "a nosinė", "bė", "cė", "čė", "dė", "e", "e nosinė", "ė", "ef", "gė", "ha",
+    "i", "i nosinė", "y ilgoji", "jot", "ka", "el", "em", "en", "o", "pė", "er", "es",
+    "eš", "tė", "u", "u nosinė", "ū ilgoji", "vė", "zė", "žė",
+];
+
+pub fn letter_name(character: char, lithuanian: bool) -> Option<(&'static str, &'static str)> {
     let lower = character.to_lowercase().next()?;
+    if lithuanian || !lower.is_ascii() {
+        if let Some(index) = LITHUANIAN.chars().position(|letter| letter == lower) {
+            return Some(("lt", LITHUANIAN_NAMES[index]));
+        }
+    }
     if lower.is_ascii_lowercase() {
         return Some(("en", ENGLISH_NAMES[(lower as u8 - b'a') as usize]));
     }
@@ -82,12 +94,12 @@ pub fn letter_name(character: char) -> Option<(&'static str, &'static str)> {
     Some(("ru", RUSSIAN_NAMES[index]))
 }
 
-static VOICES: OnceLock<[Vec<String>; 2]> = OnceLock::new();
+static VOICES: OnceLock<[Vec<String>; 3]> = OnceLock::new();
 
 pub fn scan_voices() {
     std::thread::spawn(|| {
         VOICES.get_or_init(|| {
-            let mut voices = [Vec::new(), Vec::new()];
+            let mut voices = [Vec::new(), Vec::new(), Vec::new()];
             let Ok(command) = powershell() else {
                 return voices;
             };
@@ -111,6 +123,7 @@ try {
                     match language {
                         "ru" => voices[0].push(name.to_owned()),
                         "en" => voices[1].push(name.to_owned()),
+                        "lt" => voices[2].push(name.to_owned()),
                         _ => {}
                     }
                 }
@@ -148,10 +161,11 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    pub fn start(voices: &[String; 2]) -> io::Result<Self> {
+    pub fn start(voices: &[String; 3]) -> io::Result<Self> {
         let mut process = encoded_command(powershell()?, include_str!("speech.ps1"))
             .env("DESKTOP_CAT_RU_VOICE", &voices[0])
             .env("DESKTOP_CAT_EN_VOICE", &voices[1])
+            .env("DESKTOP_CAT_LT_VOICE", &voices[2])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

@@ -41,38 +41,152 @@ const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
 const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
 const GRIFFIN_COAT: [u32; 3] = [0xe8a68f, 0xf3cbad, 0xfffefd];
 const RADIO_COAT: [u32; 3] = [0x9e5e37, 0xf3ddad, 0xffc971];
-const COATS: [(&str, u32, u32, u32); 20] = [
-    ("Уголёк", 0x323049, 0x4c4563, 0xceea89),
-    ("Янтарь", 0x29232c, 0x514150, 0xffbd66),
-    ("Рыжик", 0xd88745, 0xffd294, 0x769c63),
-    ("Калико", 0xf9ead5, 0xd98650, 0xb5ca63),
-    ("Серый с белым", 0x798398, 0xf5eddc, 0xffc674),
-    ("Серебро", 0xc3cbd6, 0xebf1f3, 0x74c9a8),
-    ("Мокко", 0x9d816e, 0xe9c9ae, 0x8cceee),
-    ("Луна", 0x7886a6, 0xa9b8d5, 0x8ddde8),
-    ("Персик", 0xe6a692, 0xffdcbd, 0xa0c679),
-    ("Сиамский", 0xe6c6a9, 0x69505c, 0x83c6fa),
-    ("Белоснежка", 0xf5eee9, 0xd6c6d9, 0x9dbdfc),
-    ("Шоколад", 0x65443e, 0xa17467, 0xffcf78),
-    ("Лаванда", 0x9284b1, 0xc7b5d6, 0xeed080),
-    ("Лисёнок", 0xbf624c, 0xffdfb8, 0xc7e186),
-    ("Мята", 0x54867e, 0xa8d4b8, 0xffdb94),
+const COATS: [([&str; 3], u32, u32, u32); 20] = [
     (
-        "Жёлтый кот в очках",
+        ["Уголёк", "Coal", "Angliukas"],
+        0x323049,
+        0x4c4563,
+        0xceea89,
+    ),
+    (
+        ["Янтарь", "Amber", "Gintaras"],
+        0x29232c,
+        0x514150,
+        0xffbd66,
+    ),
+    (
+        ["Рыжик", "Ginger", "Imbieras"],
+        0xd88745,
+        0xffd294,
+        0x769c63,
+    ),
+    (
+        ["Калико", "Calico", "Trispalvis"],
+        0xf9ead5,
+        0xd98650,
+        0xb5ca63,
+    ),
+    (
+        ["Серый с белым", "Gray and white", "Pilkas ir baltas"],
+        0x798398,
+        0xf5eddc,
+        0xffc674,
+    ),
+    (
+        ["Серебро", "Silver", "Sidabras"],
+        0xc3cbd6,
+        0xebf1f3,
+        0x74c9a8,
+    ),
+    (["Мокко", "Mocha", "Moka"], 0x9d816e, 0xe9c9ae, 0x8cceee),
+    (["Луна", "Moon", "Mėnulis"], 0x7886a6, 0xa9b8d5, 0x8ddde8),
+    (
+        ["Персик", "Peach", "Persikas"],
+        0xe6a692,
+        0xffdcbd,
+        0xa0c679,
+    ),
+    (
+        ["Сиамский", "Siamese", "Siamo katinas"],
+        0xe6c6a9,
+        0x69505c,
+        0x83c6fa,
+    ),
+    (
+        ["Белоснежка", "Snow White", "Snieguolė"],
+        0xf5eee9,
+        0xd6c6d9,
+        0x9dbdfc,
+    ),
+    (
+        ["Шоколад", "Chocolate", "Šokoladas"],
+        0x65443e,
+        0xa17467,
+        0xffcf78,
+    ),
+    (
+        ["Лаванда", "Lavender", "Levanda"],
+        0x9284b1,
+        0xc7b5d6,
+        0xeed080,
+    ),
+    (
+        ["Лисёнок", "Little fox", "Lapiukas"],
+        0xbf624c,
+        0xffdfb8,
+        0xc7e186,
+    ),
+    (["Мята", "Mint", "Mėta"], 0x54867e, 0xa8d4b8, 0xffdb94),
+    (
+        [
+            "Жёлтый кот в очках",
+            "Yellow cat with glasses",
+            "Geltonas katinas su akiniais",
+        ],
         READER_COAT[0],
         READER_COAT[1],
         READER_COAT[2],
     ),
     (
-        "Чёрный кот с розой",
+        [
+            "Чёрный кот с розой",
+            "Black cat with a rose",
+            "Juodas katinas su rože",
+        ],
         ROSE_COAT[0],
         ROSE_COAT[1],
         ROSE_COAT[2],
     ),
-    ("Ёлка с гирляндой", TREE_COAT[0], TREE_COAT[1], TREE_COAT[2]),
-    ("Гриффин", GRIFFIN_COAT[0], GRIFFIN_COAT[1], GRIFFIN_COAT[2]),
-    ("Спотифон", RADIO_COAT[0], RADIO_COAT[1], RADIO_COAT[2]),
+    (
+        [
+            "Ёлка с гирляндой",
+            "Christmas tree with lights",
+            "Eglutė su girlianda",
+        ],
+        TREE_COAT[0],
+        TREE_COAT[1],
+        TREE_COAT[2],
+    ),
+    (
+        ["Гриффин", "Griffin", "Grifinas"],
+        GRIFFIN_COAT[0],
+        GRIFFIN_COAT[1],
+        GRIFFIN_COAT[2],
+    ),
+    (
+        ["Спотифон", "Spotiphone", "Spotifonas"],
+        RADIO_COAT[0],
+        RADIO_COAT[1],
+        RADIO_COAT[2],
+    ),
 ];
+
+const WINDOW_TITLE: [&str; 3] = ["Кот на рабочем столе", "Desktop Cat", "Darbalaukio katinas"];
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Language {
+    #[default]
+    Russian,
+    English,
+    Lithuanian,
+}
+
+impl Language {
+    const ALL: [Self; 3] = [Self::Russian, Self::English, Self::Lithuanian];
+
+    fn pick<T>(self, values: [T; 3]) -> T {
+        let [ru, en, lt] = values;
+        match self {
+            Self::Russian => ru,
+            Self::English => en,
+            Self::Lithuanian => lt,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        self.pick(["ru", "en", "lt"])
+    }
+}
 
 struct State {
     start: Instant,
@@ -86,6 +200,7 @@ struct State {
     scan: u16,
     labels: [Option<char>; 58],
     layout: usize,
+    language: Language,
     size: usize,
     transparency: usize,
     colors: Palette,
@@ -95,7 +210,7 @@ struct State {
     password_field: bool,
     speech_enabled: bool,
     voice_levels: [usize; 3],
-    voice_names: [String; 2],
+    voice_names: [String; 3],
     meow_on_click: bool,
     meow_on_key: bool,
     meow_volume: usize,
@@ -123,6 +238,7 @@ impl State {
             scan: 0,
             labels: [None; 58],
             layout: 0,
+            language: Language::default(),
             size: 1,
             transparency: 0,
             colors: [
@@ -134,7 +250,7 @@ impl State {
             password_field: false,
             speech_enabled: false,
             voice_levels: VOICE_DEFAULTS,
-            voice_names: [String::new(), String::new()],
+            voice_names: Default::default(),
             meow_on_click: true,
             meow_on_key: false,
             meow_volume: sound::VOLUMES.len() - 1,
@@ -153,7 +269,18 @@ impl State {
         }
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
-                for (index, key) in ["voice-ru ", "voice-en "].into_iter().enumerate() {
+                if let Some(code) = line.strip_prefix("language ") {
+                    if let Some(language) =
+                        Language::ALL.into_iter().find(|lang| lang.code() == code)
+                    {
+                        s.language = language;
+                    }
+                    continue;
+                }
+                for (index, key) in ["voice-ru ", "voice-en ", "voice-lt "]
+                    .into_iter()
+                    .enumerate()
+                {
                     if let Some(name) = line.strip_prefix(key) {
                         s.voice_names[index] = name.to_owned();
                     }
@@ -257,8 +384,8 @@ impl State {
     fn eyes_closed(&self) -> bool {
         self.private || self.password_field
     }
-    fn speak(&mut self, character: char) {
-        let Some((language, name)) = speech::letter_name(character) else {
+    fn speak(&mut self, character: char, lithuanian: bool) {
+        let Some((language, name)) = speech::letter_name(character, lithuanian) else {
             return;
         };
         if self.speaker.is_none() {
@@ -357,10 +484,14 @@ impl State {
             data.push_str(&p.map(|n| n.to_string()).join(" "));
             data.push('\n');
         }
+        data.push_str(&format!("language {}\n", self.language.code()));
         if self.transparency != 0 {
             data.push_str(&format!("transparency {}\n", self.transparency));
         }
-        for (key, name) in ["voice-ru", "voice-en"].iter().zip(&self.voice_names) {
+        for (key, name) in ["voice-ru", "voice-en", "voice-lt"]
+            .iter()
+            .zip(&self.voice_names)
+        {
             if !name.is_empty() {
                 data.push_str(&format!("{key} {name}\n"));
             }
@@ -524,58 +655,135 @@ unsafe fn menu(hwnd: HWND) {
     }
     STATE.with(|cell| {
         let s = cell.borrow();
+        let lang = s.language;
+        let languages = CreatePopupMenu();
+        for (index, language) in Language::ALL.into_iter().enumerate() {
+            add(
+                languages,
+                43300 + index,
+                language.pick(["Русский", "English", "Lietuvių"]),
+                language == lang,
+            );
+        }
+        submenu(
+            root,
+            languages,
+            lang.pick(["Язык интерфейса", "Interface language", "Sąsajos kalba"]),
+        );
         let sizes = CreatePopupMenu();
-        for (i, name) in ["Мини", "Маленький", "Большой"].iter().enumerate() {
+        for (i, name) in [
+            lang.pick(["Мини", "Mini", "Mini"]),
+            lang.pick(["Маленький", "Small", "Mažas"]),
+            lang.pick(["Большой", "Large", "Didelis"]),
+        ]
+        .iter()
+        .enumerate()
+        {
             add(sizes, 10 + i, name, s.size == i);
         }
-        submenu(root, sizes, "Размер");
+        submenu(root, sizes, lang.pick(["Размер", "Size", "Dydis"]));
         let coats = CreatePopupMenu();
         for (i, &(name, fur, mark, eye)) in COATS.iter().enumerate() {
-            add(coats, 30 + i, name, s.colors[..3] == [fur, mark, eye]);
+            add(
+                coats,
+                30 + i,
+                lang.pick(name),
+                s.colors[..3] == [fur, mark, eye],
+            );
         }
-        submenu(root, coats, "Окрасы");
+        submenu(
+            root,
+            coats,
+            lang.pick(["Окрасы", "Coats", "Kailio spalvos"]),
+        );
         let colors = CreatePopupMenu();
         for (i, name) in [
-            "Шерсть",
-            "Отметины",
-            "Глаза",
-            "Корпус клавиатуры",
-            "Клавиши",
-            "Мышь",
+            lang.pick(["Шерсть", "Fur", "Kailis"]),
+            lang.pick(["Отметины", "Markings", "Dėmės"]),
+            lang.pick(["Глаза", "Eyes", "Akys"]),
+            lang.pick(["Корпус клавиатуры", "Keyboard case", "Klaviatūros korpusas"]),
+            lang.pick(["Клавиши", "Keys", "Klavišai"]),
+            lang.pick(["Мышь", "Mouse", "Pelė"]),
         ]
         .iter()
         .enumerate()
         {
             add(colors, 60 + i, name, false);
         }
-        add(colors, 70, "Сохранить текущие цвета", false);
-        submenu(root, colors, "Настроить цвета");
+        add(
+            colors,
+            70,
+            lang.pick([
+                "Сохранить текущие цвета",
+                "Save current colors",
+                "Išsaugoti dabartines spalvas",
+            ]),
+            false,
+        );
+        submenu(
+            root,
+            colors,
+            lang.pick(["Настроить цвета", "Customize colors", "Keisti spalvas"]),
+        );
         if !s.profiles.is_empty() {
             let profiles = CreatePopupMenu();
             for (i, p) in s.profiles.iter().enumerate() {
                 add(
                     profiles,
                     100 + i,
-                    &format!("Палитра {}", i + 1),
+                    &format!("{} {}", lang.pick(["Палитра", "Palette", "Paletė"]), i + 1),
                     *p == s.colors,
                 );
             }
-            submenu(root, profiles, "Сохранённые палитры");
+            submenu(
+                root,
+                profiles,
+                lang.pick([
+                    "Сохранённые палитры",
+                    "Saved palettes",
+                    "Išsaugotos paletės",
+                ]),
+            );
         }
         let transparency = CreatePopupMenu();
         for (index, percent) in TRANSPARENCIES.iter().enumerate() {
             let label = if *percent == 0 {
-                "0 % (непрозрачно)".to_owned()
+                lang.pick(["0 % (непрозрачно)", "0 % (opaque)", "0 % (nepermatoma)"])
+                    .to_owned()
             } else {
                 format!("{percent} %")
             };
             add(transparency, 80 + index, &label, s.transparency == index);
         }
-        submenu(root, transparency, "Прозрачность");
-        add(root, 1, "Зелёный фон", s.green);
-        add(root, 4, "Озвучивать буквы (RU / EN)", s.speech_enabled);
+        submenu(
+            root,
+            transparency,
+            lang.pick(["Прозрачность", "Transparency", "Skaidrumas"]),
+        );
+        add(
+            root,
+            1,
+            lang.pick(["Зелёный фон", "Green background", "Žalias fonas"]),
+            s.green,
+        );
+        add(
+            root,
+            4,
+            lang.pick([
+                "Озвучивать буквы (RU / EN / LT)",
+                "Speak letters (RU / EN / LT)",
+                "Tarti raides (RU / EN / LT)",
+            ]),
+            s.speech_enabled,
+        );
         let voice = CreatePopupMenu();
-        for (field, label) in ["Скорость", "Высота", "Громкость"].into_iter().enumerate()
+        for (field, label) in [
+            lang.pick(["Скорость", "Speed", "Greitis"]),
+            lang.pick(["Высота", "Pitch", "Balso aukštis"]),
+            lang.pick(["Громкость", "Volume", "Garsumas"]),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let levels = CreatePopupMenu();
             for (index, percent) in VOICE_LEVELS[field].iter().enumerate() {
@@ -592,16 +800,20 @@ unsafe fn menu(hwnd: HWND) {
             }
             submenu(voice, levels, label);
         }
-        for (language, label) in ["Русский голос", "Английский голос"]
-            .into_iter()
-            .enumerate()
+        for (language, label) in [
+            lang.pick(["Русский голос", "Russian voice", "Rusiškas balsas"]),
+            lang.pick(["Английский голос", "English voice", "Angliškas balsas"]),
+            lang.pick(["Литовский голос", "Lithuanian voice", "Lietuviškas balsas"]),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let list = CreatePopupMenu();
             let first = 40000 + language * 1000;
             add(
                 list,
                 first,
-                "Автоматически",
+                lang.pick(["Автоматически", "Automatic", "Automatiškai"]),
                 s.voice_names[language].is_empty(),
             );
             for (index, name) in speech::voices(language).iter().take(999).enumerate() {
@@ -614,11 +826,61 @@ unsafe fn menu(hwnd: HWND) {
             }
             submenu(voice, list, label);
         }
-        add(voice, 24, "Проверить русский голос", false);
-        add(voice, 25, "Проверить английский голос", false);
-        submenu(root, voice, "Настройки голоса");
-        add(root, 5, "Мяукать при щелчке по коту", s.meow_on_click);
-        add(root, 6, "Мяукать при наборе букв", s.meow_on_key);
+        add(
+            voice,
+            24,
+            lang.pick([
+                "Проверить русский голос",
+                "Test Russian voice",
+                "Išbandyti rusišką balsą",
+            ]),
+            false,
+        );
+        add(
+            voice,
+            25,
+            lang.pick([
+                "Проверить английский голос",
+                "Test English voice",
+                "Išbandyti anglišką balsą",
+            ]),
+            false,
+        );
+        add(
+            voice,
+            28,
+            lang.pick([
+                "Проверить литовский голос",
+                "Test Lithuanian voice",
+                "Išbandyti lietuvišką balsą",
+            ]),
+            false,
+        );
+        submenu(
+            root,
+            voice,
+            lang.pick(["Настройки голоса", "Voice settings", "Balso nustatymai"]),
+        );
+        add(
+            root,
+            5,
+            lang.pick([
+                "Мяукать при щелчке по коту",
+                "Meow when the cat is clicked",
+                "Miaukti spustelėjus katiną",
+            ]),
+            s.meow_on_click,
+        );
+        add(
+            root,
+            6,
+            lang.pick([
+                "Мяукать при наборе букв",
+                "Meow when typing letters",
+                "Miaukti renkant raides",
+            ]),
+            s.meow_on_key,
+        );
         let meow = CreatePopupMenu();
         for (index, percent) in sound::VOLUMES.iter().enumerate() {
             add(
@@ -628,19 +890,32 @@ unsafe fn menu(hwnd: HWND) {
                 s.meow_volume == index,
             );
         }
-        submenu(root, meow, "Громкость мяуканья");
+        submenu(
+            root,
+            meow,
+            lang.pick(["Громкость мяуканья", "Meow volume", "Miaukimo garsumas"]),
+        );
         let radio_menu = CreatePopupMenu();
         add(
             radio_menu,
             43000,
             if s.radio_player.as_ref().is_some_and(radio::Player::active) {
-                "Остановить радио"
+                lang.pick(["Остановить радио", "Stop radio", "Sustabdyti radiją"])
             } else {
-                "Включить выбранную станцию"
+                lang.pick([
+                    "Включить выбранную станцию",
+                    "Play selected station",
+                    "Leisti pasirinktą stotį",
+                ])
             },
             false,
         );
-        add(radio_menu, 43001, "Импорт M3U…", false);
+        add(
+            radio_menu,
+            43001,
+            lang.pick(["Импорт M3U…", "Import M3U…", "Importuoti M3U…"]),
+            false,
+        );
         let stations = CreatePopupMenu();
         for (index, station) in s.stations.iter().enumerate() {
             add(
@@ -650,7 +925,11 @@ unsafe fn menu(hwnd: HWND) {
                 s.station_index == index,
             );
         }
-        submenu(radio_menu, stations, "Станции");
+        submenu(
+            radio_menu,
+            stations,
+            lang.pick(["Станции", "Stations", "Stotys"]),
+        );
         let volumes = CreatePopupMenu();
         for (index, percent) in radio::VOLUMES.iter().enumerate() {
             add(
@@ -660,16 +939,26 @@ unsafe fn menu(hwnd: HWND) {
                 s.radio_volume == index,
             );
         }
-        submenu(radio_menu, volumes, "Громкость радио");
+        submenu(
+            radio_menu,
+            volumes,
+            lang.pick(["Громкость радио", "Radio volume", "Radijo garsumas"]),
+        );
         let equalizer = CreatePopupMenu();
-        for (band, label) in ["Низкие", "Средние", "Высокие"].into_iter().enumerate()
+        for (band, label) in [
+            lang.pick(["Низкие", "Low", "Žemieji"]),
+            lang.pick(["Средние", "Mid", "Vidutiniai"]),
+            lang.pick(["Высокие", "High", "Aukštieji"]),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let levels = CreatePopupMenu();
             for (index, db) in radio::EQ_LEVELS.iter().enumerate() {
                 let label = if *db == 0 {
-                    "0 дБ".to_owned()
+                    format!("0 {}", lang.pick(["дБ", "dB", "dB"]))
                 } else {
-                    format!("{db:+} дБ")
+                    format!("{db:+} {}", lang.pick(["дБ", "dB", "dB"]))
                 };
                 add(
                     levels,
@@ -680,12 +969,30 @@ unsafe fn menu(hwnd: HWND) {
             }
             submenu(equalizer, levels, label);
         }
-        add(equalizer, 43035, "Сбросить", false);
-        submenu(radio_menu, equalizer, "Эквалайзер");
-        submenu(root, radio_menu, "Спотифон — радио");
-        add(root, 2, "Закрыть глаза", s.private);
+        add(
+            equalizer,
+            43035,
+            lang.pick(["Сбросить", "Reset", "Atkurti"]),
+            false,
+        );
+        submenu(
+            radio_menu,
+            equalizer,
+            lang.pick(["Эквалайзер", "Equalizer", "Glodintuvas"]),
+        );
+        submenu(
+            root,
+            radio_menu,
+            lang.pick(["Спотифон — радио", "Spotiphone radio", "Spotifono radijas"]),
+        );
+        add(
+            root,
+            2,
+            lang.pick(["Закрыть глаза", "Close eyes", "Užmerkti akis"]),
+            s.private,
+        );
         AppendMenuW(root, MF_SEPARATOR, 0, null());
-        add(root, 3, "Выход", false);
+        add(root, 3, lang.pick(["Выход", "Exit", "Išeiti"]), false);
     });
     let mut pt: POINT = zeroed();
     GetCursorPos(&mut pt);
@@ -723,11 +1030,12 @@ unsafe fn menu(hwnd: HWND) {
                 .unwrap_or(filename.len());
             let path = PathBuf::from(std::ffi::OsString::from_wide(&filename[..end]));
             if !STATE.with(|cell| cell.borrow_mut().import_radio(&path)) {
+                let lang = STATE.with(|cell| cell.borrow().language);
                 MessageBoxW(
                     hwnd,
-                    wide("Не удалось импортировать. Нужен плейлист с прямыми ссылками HTTP(S).")
+                    wide(lang.pick(["Не удалось импортировать. Нужен плейлист с прямыми ссылками HTTP(S).", "Import failed. Use a playlist with direct HTTP(S) links.", "Importuoti nepavyko. Pasirinkite grojaraštį su tiesioginėmis HTTP(S) nuorodomis."]))
                         .as_ptr(),
-                    wide("Спотифон").as_ptr(),
+                    wide(lang.pick(["Спотифон", "Spotiphone", "Spotifonas"])).as_ptr(),
                     MB_OK | MB_ICONWARNING,
                 );
             }
@@ -775,8 +1083,9 @@ unsafe fn menu(hwnd: HWND) {
             17..=19 => s.voice_levels[1] = (id - 17) as usize,
             20..=23 => s.voice_levels[2] = (id - 20) as usize,
             26..=27 => s.voice_levels[2] = (id - 22) as usize,
-            24 => s.speak('Ф'),
-            25 => s.speak('A'),
+            24 => s.speak('Ф', false),
+            25 => s.speak('A', false),
+            28 => s.speak('Ž', true),
             choice if (30..30 + COATS.len() as i32).contains(&choice) => {
                 let (_, a, b, c) = COATS[(id - 30) as usize];
                 s.colors[..3].copy_from_slice(&[a, b, c]);
@@ -789,7 +1098,7 @@ unsafe fn menu(hwnd: HWND) {
             }
             80..=84 => s.transparency = (id - 80) as usize,
             90..=94 => s.meow_volume = (id - 90) as usize,
-            40000..=41999 => {
+            40000..=42999 => {
                 let language = (id as usize - 40000) / 1000;
                 let choice = (id as usize - 40000) % 1000;
                 let name = choice
@@ -827,6 +1136,9 @@ unsafe fn menu(hwnd: HWND) {
                     s.start_radio(index);
                 }
             }
+            43300..=43302 => {
+                s.language = Language::ALL[(id - 43300) as usize];
+            }
             100.. => {
                 if let Some(&profile) = s.profiles.get((id - 100) as usize) {
                     s.colors = profile;
@@ -835,6 +1147,10 @@ unsafe fn menu(hwnd: HWND) {
             _ => {}
         }
     });
+    if (43300..=43302).contains(&id) {
+        let title = STATE.with(|cell| wide(cell.borrow().language.pick(WINDOW_TITLE)));
+        SetWindowTextW(hwnd, title.as_ptr());
+    }
     if (10..=12).contains(&id) {
         let side = STATE.with(|cell| SIZES[cell.borrow().size]);
         fit_window(hwnd, side);
@@ -889,7 +1205,7 @@ unsafe fn password_field() -> bool {
     name == "edit" || name.starts_with("richedit")
 }
 
-unsafe fn speech_character(scan: u16) -> Option<char> {
+unsafe fn speech_character(scan: u16) -> Option<(char, bool)> {
     if scan == 0
         || [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
             .into_iter()
@@ -918,7 +1234,8 @@ unsafe fn speech_character(scan: u16) -> Option<char> {
         layout,
     );
     if count == 1 {
-        char::from_u32(output[0] as u32)
+        let lithuanian = layout as usize & 0x3ff == 0x27;
+        char::from_u32(output[0] as u32).map(|character| (character, lithuanian))
     } else {
         None
     }
@@ -967,13 +1284,13 @@ unsafe fn input(l: LPARAM) {
             if s.eyes_closed() {
                 s.speaker = None;
             } else if first_press && (s.speech_enabled || s.meow_on_key) {
-                if let Some(character) = speech_character(s.scan) {
+                if let Some((character, lithuanian)) = speech_character(s.scan) {
                     if s.speech_enabled {
-                        s.speak(character);
+                        s.speak(character, lithuanian);
                     }
                     if s.meow_on_key
                         && s.colors[..3] != RADIO_COAT
-                        && speech::letter_name(character).is_some()
+                        && speech::letter_name(character, lithuanian).is_some()
                     {
                         let volume = s.meow_volume;
                         let pack = s.sound_pack();
@@ -1117,7 +1434,7 @@ fn main() {
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             name.as_ptr(),
-            wide("Кот на рабочем столе").as_ptr(),
+            wide(STATE.with(|cell| cell.borrow().language).pick(WINDOW_TITLE)).as_ptr(),
             WS_POPUP,
             x,
             y,

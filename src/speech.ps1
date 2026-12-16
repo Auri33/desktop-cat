@@ -1,7 +1,7 @@
 Add-Type -AssemblyName System.Speech
 $speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $voices = @{}
-$preferred = @{ ru = $env:DESKTOP_CAT_RU_VOICE; en = $env:DESKTOP_CAT_EN_VOICE }
+$preferred = @{ ru = $env:DESKTOP_CAT_RU_VOICE; en = $env:DESKTOP_CAT_EN_VOICE; lt = $env:DESKTOP_CAT_LT_VOICE }
 foreach ($voice in $speaker.GetInstalledVoices()) {
     $language = $voice.VoiceInfo.Culture.TwoLetterISOLanguageName
     if ($voice.Enabled -and (!$voices.ContainsKey($language) -or $voice.VoiceInfo.Name -eq $preferred[$language])) {

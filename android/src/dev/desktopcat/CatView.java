@@ -10,11 +10,8 @@ import java.io.InputStream;
 import java.util.ArrayDeque;
 
 final class CatView extends View {
-    private static final String[] EN = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
-    private static final String[] RU = {"1234567890", "ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮЁ"};
+
     static final int RADIO_COAT = 19;
-    static final String[] NAMES = {"Уголёк","Янтарь","Рыжик","Калико","Серый с белым","Серебро","Мокко",
-        "Луна","Персик","Сиамский","Белоснежка","Шоколад","Лаванда","Лисёнок","Мята","Жёлтый кот в очках","Чёрный кот с розой","Ёлка с гирляндой","Гриффин","Спотифон"};
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
@@ -28,7 +25,7 @@ final class CatView extends View {
     private static long typed;
     private static char active;
     private static boolean right;
-    private static boolean russian = true;
+    private static int language;
     private static boolean symbols;
     private static boolean protectedField, externalProtected, ownKeyboard;
     private static float lookX, lookY;
@@ -63,8 +60,8 @@ final class CatView extends View {
         return context.getSharedPreferences("cat", Context.MODE_PRIVATE);
     }
 
-    static void layout(boolean ru, boolean showSymbols) {
-        russian = ru;
+    static void layout(int selectedLanguage, boolean showSymbols) {
+        language = selectedLanguage;
         symbols = showSymbols;
         active = 0;
     }
@@ -105,7 +102,7 @@ final class CatView extends View {
         key(ch);
         if (!protectedField && Character.isLetter(ch)) {
             Meows.key(context);
-            LetterSpeech.speak(context,ch);
+            LetterSpeech.speak(context,ch,CatKeyboard.LANGUAGES[language]);
         }
     }
 
@@ -245,7 +242,10 @@ final class CatView extends View {
         c.drawRoundRect(13,145,195,198,8,8,p);
         float keyX = right ? 130 : 75;
         float keyY = 162;
-        String[] rows = symbols ? new String[]{"1234567890", "@#$%&*-+()", ".,!?/:;'=\"", ""} : russian ? RU : EN;
+        String[] rows = symbols ? new String[]{"1234567890", "@#$%&*-+()", ".,!?/:;'=\"", ""} : new String[]{"1234567890",
+            CatKeyboard.LETTER_ROWS[language][0].toUpperCase(java.util.Locale.ROOT),
+            CatKeyboard.LETTER_ROWS[language][1].toUpperCase(java.util.Locale.ROOT),
+            CatKeyboard.LETTER_ROWS[language][2].toUpperCase(java.util.Locale.ROOT)};
         for (int r = 0; r < rows.length; r++) {
             String row = rows[r];
             float y = 152+r*10;
