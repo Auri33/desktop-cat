@@ -40,8 +40,12 @@ public final class RadioService extends Service {
     }
 
     static void toggle(Context context) {
-        if (active) context.stopService(new Intent(context,RadioService.class));
+        if (active) stop(context);
         else start(context);
+    }
+
+    static void stop(Context context) {
+        context.stopService(new Intent(context,RadioService.class));
     }
 
     static void audioSettingsChanged(Context context) {

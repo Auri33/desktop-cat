@@ -30,9 +30,18 @@ const GRIFFIN: [&[u8]; 11] = [
     include_bytes!("../assets/griffin/voice-11.wav"),
 ];
 
+const WALL_E: [&[u8]; 4] = [
+    include_bytes!("../assets/wall-e/robot-1.wav"),
+    include_bytes!("../assets/wall-e/robot-2.wav"),
+    include_bytes!("../assets/wall-e/robot-3.wav"),
+    include_bytes!("../assets/wall-e/robot-4.wav"),
+];
+
+const PACKS: [&[&[u8]]; 4] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E];
+
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
-static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; 3] =
-    [const { [const { OnceLock::new() }; 3] }; 3];
+static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =
+    [const { [const { OnceLock::new() }; 3] }; PACKS.len()];
 
 fn quieter_wav(source: &[u8], percent: u8) -> Vec<u8> {
     let mut wav = source.to_vec();
@@ -61,7 +70,7 @@ pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, pack: 
         return;
     }
 
-    let clips: &[&[u8]] = [&MEOWS[..], &BELLS[..], &GRIFFIN[..]][pack];
+    let clips = PACKS[pack];
     let start = pack * 16;
     let last = previous
         .and_then(|id| id.checked_sub(start))

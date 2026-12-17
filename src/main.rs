@@ -40,8 +40,9 @@ const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
 const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
 const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
 const GRIFFIN_COAT: [u32; 3] = [0xe8a68f, 0xf3cbad, 0xfffefd];
+const WALL_E_COAT: [u32; 3] = [0xc88821, 0x7b7468, 0x344954];
 const RADIO_COAT: [u32; 3] = [0x9e5e37, 0xf3ddad, 0xffc971];
-const COATS: [([&str; 3], u32, u32, u32); 20] = [
+const COATS: [([&str; 3], u32, u32, u32); 21] = [
     (
         ["Уголёк", "Coal", "Angliukas"],
         0x323049,
@@ -158,6 +159,12 @@ const COATS: [([&str; 3], u32, u32, u32); 20] = [
         RADIO_COAT[0],
         RADIO_COAT[1],
         RADIO_COAT[2],
+    ),
+    (
+        ["WALL-E"; 3],
+        WALL_E_COAT[0],
+        WALL_E_COAT[1],
+        WALL_E_COAT[2],
     ),
 ];
 
@@ -413,6 +420,7 @@ impl State {
         match &self.colors[..3] {
             color if color == TREE_COAT => 1,
             color if color == GRIFFIN_COAT => 2,
+            color if color == WALL_E_COAT => 3,
             _ => 0,
         }
     }
@@ -992,6 +1000,14 @@ unsafe fn menu(hwnd: HWND) {
             s.private,
         );
         AppendMenuW(root, MF_SEPARATOR, 0, null());
+        if update::configured() {
+            add(
+                root,
+                43303,
+                lang.pick(["Проверить обновления", "Check for updates", "Tikrinti naujinimus"]),
+                false,
+            );
+        }
         add(root, 3, lang.pick(["Выход", "Exit", "Išeiti"]), false);
     });
     let mut pt: POINT = zeroed();
@@ -1008,6 +1024,32 @@ unsafe fn menu(hwnd: HWND) {
     );
     PostMessageW(hwnd, WM_NULL, 0, 0);
     DestroyMenu(root);
+    if id == 43303 {
+        let lang = STATE.with(|cell| cell.borrow().language);
+        let title = lang.pick(["Проверка обновлений", "Check for updates", "Naujinimų tikrinimas"]);
+        let failed = lang.pick([
+            "Не удалось проверить обновления.",
+            "Could not check for updates.",
+            "Nepavyko patikrinti naujinimų.",
+        ]);
+        if update::check([
+            title,
+            lang.pick([
+                "Установлена последняя версия.",
+                "The latest version is installed.",
+                "Įdiegta naujausia versija.",
+            ]),
+            lang.pick([
+                "Доступно обновление. Открыть страницу релиза?",
+                "An update is available. Open the release page?",
+                "Yra naujinys. Atverti leidimo puslapį?",
+            ]),
+            failed,
+        ]).is_err() {
+            MessageBoxW(hwnd, wide(failed).as_ptr(), wide(title).as_ptr(), MB_OK | MB_ICONWARNING);
+        }
+        return;
+    }
     if id == 3 {
         DestroyWindow(hwnd);
         return;

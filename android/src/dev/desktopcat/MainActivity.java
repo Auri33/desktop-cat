@@ -41,11 +41,15 @@ public final class MainActivity extends Activity {
     private static final String[] UI_LANGUAGE_CODES = {"ru","en","lt"};
 
     @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(localizedContext(base));
+    }
+
+    static Context localizedContext(Context base) {
         String code = CatView.prefs(base).getString("ui_language","ru");
         Locale locale = Locale.forLanguageTag(code);
         Configuration config = new Configuration(base.getResources().getConfiguration());
         config.setLocale(locale);
-        super.attachBaseContext(base.createConfigurationContext(config));
+        return base.createConfigurationContext(config);
     }
 
     private void chooseLanguage() {
@@ -81,6 +85,11 @@ public final class MainActivity extends Activity {
         preview.setOnClickListener(v -> preview.pet());
         content.addView(preview,new LinearLayout.LayoutParams(-1,dp(168)));
         button(getString(R.string.language),this::chooseLanguage);
+        if (Updates.configured()) {
+            Updates updates = new Updates(this);
+            button(getString(R.string.check_updates),() -> updates.check(true));
+            updates.check(false);
+        }
         setupStatus = text("");
         button(getString(R.string.setup_keyboard),this::setup);
         button(getString(R.string.access_denied),this::explainRestrictedSettings);
@@ -108,11 +117,6 @@ public final class MainActivity extends Activity {
         LetterSpeech.prepare(this);
         toggle(getString(R.string.green),"green",false);
         toggle(getString(R.string.disable_letters),"privacy",false);
-        if (Updates.configured()) {
-            Updates updates = new Updates(this);
-            button(getString(R.string.check_updates),() -> updates.check(true));
-            updates.check(false);
-        }
     }
 
     @Override protected void onResume() {

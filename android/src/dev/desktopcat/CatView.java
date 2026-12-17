@@ -12,15 +12,17 @@ import java.util.ArrayDeque;
 final class CatView extends View {
 
     static final int RADIO_COAT = 19;
+    private static final int WALL_E_COAT = 20;
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
         {0x9d816e,0xe9c9ae,0x8cceee},{0x7886a6,0xa9b8d5,0x8ddde8},{0xe6a692,0xffdcbd,0xa0c679},
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
         {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df},
-        {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a},{0xe8a68f,0xf3cbad,0xfffefd},{0x9e5e37,0xf3ddad,0xffc971}
+        {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a},{0xe8a68f,0xf3cbad,0xfffefd},{0x9e5e37,0xf3ddad,0xffc971},
+        {0xc88821,0x7b7468,0x344954}
     };
-    private static Bitmap griffin;
+    private static Bitmap griffin, wallE;
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
     private static char active;
@@ -54,6 +56,10 @@ final class CatView extends View {
 
     static boolean griffinSelected(Context context) {
         return prefs(context).getInt("coat",0) == 18;
+    }
+
+    static boolean wallESelected(Context context) {
+        return prefs(context).getInt("coat",0) == WALL_E_COAT;
     }
 
     static SharedPreferences prefs(Context context) {
@@ -170,7 +176,8 @@ final class CatView extends View {
         boolean reader = coat[0] == 0xffd600;
         boolean rose = coat[0] == 0x252731;
         boolean tree = treeSelected(getContext());
-        boolean character = griffinSelected(getContext());
+        boolean robot = wallESelected(getContext());
+        boolean character = robot || griffinSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
@@ -182,6 +189,10 @@ final class CatView extends View {
         }
         if (tree) {
             drawTree(c,reach>0,right);
+        } else if (robot) {
+            boolean reacting = reach > 0 || pet;
+            drawWallE(c,dy-(reacting ? 3f : 0f),lookX*glance,lookY*glance,
+                sleep || privateMode,reacting);
         } else if (character) {
             drawGriffin(c,dy,reach>0);
         } else {
@@ -359,8 +370,25 @@ final class CatView extends View {
         oval(c,155,mouth+7,10,9,0xaf2646);
         oval(c,156,mouth+5,5,4,0xf9768a);
     }
+    private void drawWallE(Canvas canvas,float y,float gazeX,float gazeY,boolean closed,boolean reacting) {
+        if (wallE == null) wallE = loadPortrait("wall-e/portrait.png");
+        if (wallE == null) return;
+        p.setFilterBitmap(true);
+        canvas.drawBitmap(wallE,null,new RectF(0,y,208,y+150),p);
+        float dx = gazeX*6f, dy = gazeY*4f;
+        for (int x : new int[]{74,134}) {
+            if (closed) {
+                line(canvas,x-8,41+y,x+8,41+y,3f,0x151d27);
+            } else {
+                oval(canvas,x+dx,41+y+dy,16,16,0x111921);
+                oval(canvas,x+dx-3,37+y+dy,5,5,0xc5e5e9);
+            }
+        }
+        oval(canvas,123,98+y,7,4,reacting ? 0xb7f288 : 0x75814e);
+    }
+
     private void drawGriffin(Canvas canvas,float y,boolean typing) {
-        if (griffin == null) griffin = loadGriffin();
+        if (griffin == null) griffin = loadPortrait("griffin/portrait.png");
         if (griffin == null) return;
         float width = 151f*griffin.getWidth()/griffin.getHeight();
         p.setFilterBitmap(true);
@@ -370,8 +398,8 @@ final class CatView extends View {
         canvas.restore();
     }
 
-    private Bitmap loadGriffin() {
-        try (InputStream input = getContext().getAssets().open("griffin/portrait.png")) {
+    private Bitmap loadPortrait(String asset) {
+        try (InputStream input = getContext().getAssets().open(asset)) {
             Bitmap original = BitmapFactory.decodeStream(input);
             if (original == null) return null;
             int width = original.getWidth(), height = original.getHeight();

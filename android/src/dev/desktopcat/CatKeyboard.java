@@ -135,6 +135,15 @@ public final class CatKeyboard extends InputMethodService {
         key(bottom,LANGUAGE_NAMES[language],"Пробел",3.9f,KEY,15,() -> type(" "));
         key(bottom,".","Точка",0.85f,KEY,22,() -> type("."));
         key(bottom,"↵","Ввод",1.3f,ACCENT,22,this::enter);
+
+        android.content.res.Resources labels = MainActivity.localizedContext(this).getResources();
+        LinearLayout radio = row(wide() ? 32 : 46);
+        String start = labels.getString(R.string.play_radio);
+        String stop = labels.getString(R.string.stop_radio);
+        key(radio,start,start,1,ACCENT,14,() -> {
+            if (!RadioService.active) RadioService.start(this);
+        });
+        key(radio,stop,stop,1,ACTION,14,() -> RadioService.stop(this));
     }
 
     private void renderEmoji(int height) {
