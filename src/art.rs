@@ -76,6 +76,8 @@ impl Canvas<'_> {
 thread_local! {
     static WALL_E: Pixmap = Pixmap::decode_png(include_bytes!("../assets/wall-e/portrait.png"))
         .expect("bundled WALL-E portrait is valid");
+    static GIZMO: Pixmap = Pixmap::decode_png(include_bytes!("../assets/gizmo/portrait.png"))
+        .expect("bundled Gizmo portrait is valid");
     static GRIFFIN: Pixmap = griffin_sprite();
     static FONT: Option<fontdue::Font> = {
         let root = std::env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into());
@@ -136,7 +138,8 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
     let [fur, mark, iris, base, key, mouse] = s.colors;
     let radio = s.colors[..3] == super::RADIO_COAT;
     let wall_e = s.colors[..3] == super::WALL_E_COAT;
-    let griffin = s.colors[..3] == super::GRIFFIN_COAT;
+    let gizmo = s.colors[..3] == super::GIZMO_COAT;
+    let portrait = gizmo || s.colors[..3] == super::GRIFFIN_COAT;
     let tree = s.colors[..3] == super::TREE_COAT;
     let rose = s.colors[..3] == super::ROSE_COAT;
     let reader = s.colors[..3] == super::READER_COAT;
@@ -189,8 +192,9 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         ];
         let bounce = breath - if typing || click || pet { 3. } else { 0. };
         draw_wall_e(&mut c, bounce, gaze, sleep || s.eyes_closed(), typing || click || pet);
-    } else if griffin {
-        draw_griffin(&mut c, side, breath, typing, s.paw);
+    } else if portrait {
+        let sprite = if gizmo { &GIZMO } else { &GRIFFIN };
+        sprite.with(|bitmap| draw_portrait(&mut c, side, breath, typing, s.paw, bitmap));
     } else {
         let mut tail = PathBuilder::new();
         tail.move_to(132., 124.);
@@ -357,7 +361,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
 
     for (right, x) in [(false, 78.), (true, 125.)]
         .into_iter()
-        .filter(|_| !tree && !griffin && !wall_e)
+        .filter(|_| !tree && !portrait && !wall_e)
     {
         let (mut end_x, mut end_y) = (x, 135.);
         if (click || scroll) && !right {
@@ -561,8 +565,7 @@ fn draw_wall_e(c: &mut Canvas<'_>, y: f32, [dx, dy]: [f32; 2], closed: bool, act
     c.oval(123., 98. + y, 7., 4., if active { 0xb7f288 } else { 0x75814e });
 }
 
-fn draw_griffin(c: &mut Canvas<'_>, side: f32, breath: f32, typing: bool, right: bool) {
-    GRIFFIN.with(|sprite| {
+fn draw_portrait(c: &mut Canvas<'_>, side: f32, breath: f32, typing: bool, right: bool, sprite: &Pixmap) {
         let unit = side / 208.;
         let scale = 151. * unit / sprite.height() as f32;
         let x = (side - sprite.width() as f32 * scale) / 2.;
@@ -583,7 +586,6 @@ fn draw_griffin(c: &mut Canvas<'_>, side: f32, breath: f32, typing: bool, right:
         };
         c.pix
             .draw_pixmap(0, 0, sprite.as_ref(), &paint, transform, None);
-    });
 }
 
 fn draw_spotiphone(c: &mut Canvas<'_>, playing: bool, time: f32) {

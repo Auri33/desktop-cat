@@ -13,6 +13,7 @@ final class CatView extends View {
 
     static final int RADIO_COAT = 19;
     private static final int WALL_E_COAT = 20;
+    private static final int GIZMO_COAT = 21;
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
         {0xf9ead5,0xd98650,0xb5ca63},{0x798398,0xf5eddc,0xffc674},{0xc3cbd6,0xebf1f3,0x74c9a8},
@@ -20,9 +21,9 @@ final class CatView extends View {
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
         {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df},
         {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a},{0xe8a68f,0xf3cbad,0xfffefd},{0x9e5e37,0xf3ddad,0xffc971},
-        {0xc88821,0x7b7468,0x344954}
+        {0xc88821,0x7b7468,0x344954},{0xaa6646,0xf5e6d5,0x633c2d}
     };
-    private static Bitmap griffin, wallE;
+    private static Bitmap griffin, wallE, gizmo;
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
     private static char active;
@@ -60,6 +61,10 @@ final class CatView extends View {
 
     static boolean wallESelected(Context context) {
         return prefs(context).getInt("coat",0) == WALL_E_COAT;
+    }
+
+    static boolean gizmoSelected(Context context) {
+        return prefs(context).getInt("coat",0) == GIZMO_COAT;
     }
 
     static SharedPreferences prefs(Context context) {
@@ -177,7 +182,8 @@ final class CatView extends View {
         boolean rose = coat[0] == 0x252731;
         boolean tree = treeSelected(getContext());
         boolean robot = wallESelected(getContext());
-        boolean character = robot || griffinSelected(getContext());
+        boolean mogwai = gizmoSelected(getContext());
+        boolean character = robot || mogwai || griffinSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
@@ -194,7 +200,13 @@ final class CatView extends View {
             drawWallE(c,dy-(reacting ? 3f : 0f),lookX*glance,lookY*glance,
                 sleep || privateMode,reacting);
         } else if (character) {
-            drawGriffin(c,dy,reach>0);
+            if (mogwai) {
+                if (gizmo == null) gizmo = loadPortrait("gizmo/portrait.png");
+                drawPortrait(c,dy,reach>0,gizmo);
+            } else {
+                if (griffin == null) griffin = loadPortrait("griffin/portrait.png");
+                drawPortrait(c,dy,reach>0,griffin);
+            }
         } else {
             curve(c,131,125,170,141,157,94+tail,182,105+tail,16,fur);
             oval(c,181,105+tail,12,12,mark);
@@ -387,14 +399,13 @@ final class CatView extends View {
         oval(canvas,123,98+y,7,4,reacting ? 0xb7f288 : 0x75814e);
     }
 
-    private void drawGriffin(Canvas canvas,float y,boolean typing) {
-        if (griffin == null) griffin = loadPortrait("griffin/portrait.png");
-        if (griffin == null) return;
-        float width = 151f*griffin.getWidth()/griffin.getHeight();
+    private void drawPortrait(Canvas canvas,float y,boolean typing,Bitmap portrait) {
+        if (portrait == null) return;
+        float width = 151f*portrait.getWidth()/portrait.getHeight();
         p.setFilterBitmap(true);
         canvas.save();
         if (typing) canvas.rotate(right ? 3f : -3f,104,125);
-        canvas.drawBitmap(griffin,null,new RectF(104-width/2,y,104+width/2,y+151f),p);
+        canvas.drawBitmap(portrait,null,new RectF(104-width/2,y,104+width/2,y+151f),p);
         canvas.restore();
     }
 

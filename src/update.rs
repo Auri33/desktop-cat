@@ -7,6 +7,11 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 
+pub const VERSION: &str = match option_env!("DESKTOP_CAT_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 pub fn start() {
     if configured() {
         let _ = launch(None);
@@ -35,7 +40,6 @@ fn launch(messages: Option<[&str; 4]>) -> std::io::Result<Child> {
     let system = std::env::var_os("SystemRoot").map(PathBuf::from)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "SystemRoot missing"))?;
     let exe = std::env::current_exe()?;
-    let version = option_env!("DESKTOP_CAT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
     let script: Vec<_> = include_str!("update.ps1")
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
@@ -58,7 +62,7 @@ fn launch(messages: Option<[&str; 4]>) -> std::io::Result<Child> {
         .args(["-NoProfile", "-NonInteractive", "-EncodedCommand"])
         .arg(STANDARD.encode(script))
         .env("DESKTOP_CAT_UPDATE_REPO", repository)
-        .env("DESKTOP_CAT_UPDATE_VERSION", version)
+        .env("DESKTOP_CAT_UPDATE_VERSION", VERSION)
         .env("DESKTOP_CAT_UPDATE_EXE", exe)
         .env("DESKTOP_CAT_UPDATE_PID", std::process::id().to_string())
         .env_remove("PSModulePath")

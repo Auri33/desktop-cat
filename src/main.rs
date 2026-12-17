@@ -40,9 +40,10 @@ const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
 const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
 const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
 const GRIFFIN_COAT: [u32; 3] = [0xe8a68f, 0xf3cbad, 0xfffefd];
+const GIZMO_COAT: [u32; 3] = [0xaa6646, 0xf5e6d5, 0x633c2d];
 const WALL_E_COAT: [u32; 3] = [0xc88821, 0x7b7468, 0x344954];
 const RADIO_COAT: [u32; 3] = [0x9e5e37, 0xf3ddad, 0xffc971];
-const COATS: [([&str; 3], u32, u32, u32); 21] = [
+const COATS: [([&str; 3], u32, u32, u32); 22] = [
     (
         ["Уголёк", "Coal", "Angliukas"],
         0x323049,
@@ -166,6 +167,7 @@ const COATS: [([&str; 3], u32, u32, u32); 21] = [
         WALL_E_COAT[1],
         WALL_E_COAT[2],
     ),
+    (["Gremlins Gizmo"; 3], GIZMO_COAT[0], GIZMO_COAT[1], GIZMO_COAT[2]),
 ];
 
 const WINDOW_TITLE: [&str; 3] = ["Кот на рабочем столе", "Desktop Cat", "Darbalaukio katinas"];
@@ -421,6 +423,7 @@ impl State {
             color if color == TREE_COAT => 1,
             color if color == GRIFFIN_COAT => 2,
             color if color == WALL_E_COAT => 3,
+            color if color == GIZMO_COAT => 4,
             _ => 0,
         }
     }
@@ -428,6 +431,7 @@ impl State {
     fn start_radio(&mut self, index: usize) {
         self.radio_player = None;
         self.station_index = index;
+        self.colors[..3].copy_from_slice(&RADIO_COAT);
         self.radio_player = radio::Player::start(
             &self.stations[index],
             radio::VOLUMES[self.radio_volume],
@@ -1004,7 +1008,7 @@ unsafe fn menu(hwnd: HWND) {
             add(
                 root,
                 43303,
-                lang.pick(["Проверить обновления", "Check for updates", "Tikrinti naujinimus"]),
+                &format!("{} · v{}", lang.pick(["Проверить обновления", "Check for updates", "Tikrinti naujinimus"]), update::VERSION),
                 false,
             );
         }
@@ -1174,7 +1178,6 @@ unsafe fn menu(hwnd: HWND) {
             43100..=43201 => {
                 let index = (id - 43100) as usize;
                 if index < s.stations.len() {
-                    s.colors[..3].copy_from_slice(&RADIO_COAT);
                     s.start_radio(index);
                 }
             }
@@ -1385,6 +1388,7 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
                 } else if !state.radio_player.as_ref().is_some_and(radio::Player::active) {
                     let index = state.station_index;
                     state.start_radio(index);
+                    state.save();
                 }
                 true
             });

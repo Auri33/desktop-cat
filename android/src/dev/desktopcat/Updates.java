@@ -31,6 +31,15 @@ final class Updates {
         return ReleaseConfig.REPO.matches("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+");
     }
 
+    String versionSuffix() {
+        try {
+            String version = activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;
+            return version == null ? "" : " · v" + version;
+        } catch (android.content.pm.PackageManager.NameNotFoundException missing) {
+            return "";
+        }
+    }
+
     void check(boolean manual) {
         if (!configured() || busy) return;
         busy = true;

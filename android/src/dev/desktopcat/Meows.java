@@ -20,6 +20,7 @@ final class Meows {
     private static final List<Integer> bells = new ArrayList<>();
     private static final List<Integer> griffin = new ArrayList<>();
     private static final List<Integer> wallE = new ArrayList<>();
+    private static final List<Integer> gizmo = new ArrayList<>();
     private static final Map<Integer,List<Integer>> loading = new HashMap<>();
     private static SoundPool pool;
     private static int previousSample;
@@ -51,6 +52,7 @@ final class Meows {
         load(context,"holiday/bells-",bells,4);
         load(context,"griffin/voice-",griffin,11);
         load(context,"wall-e/robot-",wallE,4);
+        load(context,"gizmo/chirp-",gizmo,4);
     }
 
     private static void load(Context context,String prefix,List<Integer> pack,int count) {
@@ -80,6 +82,7 @@ final class Meows {
     }
 
     private static List<Integer> samples(Context context) {
+        if (CatView.gizmoSelected(context)) return gizmo;
         if (CatView.wallESelected(context)) return wallE;
         if (CatView.griffinSelected(context)) return griffin;
         return CatView.treeSelected(context) ? bells : cats;
@@ -101,7 +104,7 @@ final class Meows {
         if (stream != 0) {
             previousSample = sample;
             playedAt = now;
-            playingDuration = ready == griffin ? 2500 : ready == bells ? 840 : ready == wallE ? 530 : LONGEST_CLIP_MS;
+            playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == gizmo ? 860 : ready == wallE ? 530 : LONGEST_CLIP_MS;
         }
     }
 }

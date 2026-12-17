@@ -37,7 +37,13 @@ const WALL_E: [&[u8]; 4] = [
     include_bytes!("../assets/wall-e/robot-4.wav"),
 ];
 
-const PACKS: [&[&[u8]]; 4] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E];
+const GIZMO: [&[u8]; 4] = [
+    include_bytes!("../assets/gizmo/chirp-1.wav"),
+    include_bytes!("../assets/gizmo/chirp-2.wav"),
+    include_bytes!("../assets/gizmo/chirp-3.wav"),
+    include_bytes!("../assets/gizmo/chirp-4.wav"),
+];
+const PACKS: [&[&[u8]]; 5] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO];
 
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
 static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =

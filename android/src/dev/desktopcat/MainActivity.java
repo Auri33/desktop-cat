@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         button(getString(R.string.language),this::chooseLanguage);
         if (Updates.configured()) {
             Updates updates = new Updates(this);
-            button(getString(R.string.check_updates),() -> updates.check(true));
+            button(getString(R.string.check_updates) + updates.versionSuffix(),() -> updates.check(true));
             updates.check(false);
         }
         setupStatus = text("");
@@ -256,7 +256,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(getString(R.string.radio_stations))
             .setItems(labels,(dialog,index) -> {
                 prefs.edit().putString("radio_station",stations.get(index).url)
-                    .putInt("coat",CatView.RADIO_COAT).apply();
+                    .apply();
                 RadioService.start(this);
                 preview.invalidate();
             }).setNegativeButton(android.R.string.cancel,null).show();
