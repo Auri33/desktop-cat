@@ -431,7 +431,6 @@ impl State {
     fn start_radio(&mut self, index: usize) {
         self.radio_player = None;
         self.station_index = index;
-        self.colors[..3].copy_from_slice(&RADIO_COAT);
         self.radio_player = radio::Player::start(
             &self.stations[index],
             radio::VOLUMES[self.radio_volume],
@@ -1388,7 +1387,6 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
                 } else if !state.radio_player.as_ref().is_some_and(radio::Player::active) {
                     let index = state.station_index;
                     state.start_radio(index);
-                    state.save();
                 }
                 true
             });

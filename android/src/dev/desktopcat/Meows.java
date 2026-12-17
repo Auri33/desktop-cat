@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.os.SystemClock;
+import android.util.SparseIntArray;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,8 @@ final class Meows {
     private static final List<Integer> griffin = new ArrayList<>();
     private static final List<Integer> wallE = new ArrayList<>();
     private static final List<Integer> gizmo = new ArrayList<>();
+    private static final int[] GIZMO_DURATIONS_MS = {2026,4978,3292,6049,2198,8177,734};
+    private static final SparseIntArray gizmoDurations = new SparseIntArray();
     private static final Map<Integer,List<Integer>> loading = new HashMap<>();
     private static SoundPool pool;
     private static int previousSample;
@@ -52,14 +55,17 @@ final class Meows {
         load(context,"holiday/bells-",bells,4);
         load(context,"griffin/voice-",griffin,11);
         load(context,"wall-e/robot-",wallE,4);
-        load(context,"gizmo/chirp-",gizmo,4);
+        load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
     }
 
     private static void load(Context context,String prefix,List<Integer> pack,int count) {
         for (int i=1; i<=count; i++) {
             try (AssetFileDescriptor wav = context.getAssets().openFd(prefix+i+".wav")) {
                 int sample = pool.load(wav,1);
-                if (sample != 0) loading.put(sample,pack);
+                if (sample != 0) {
+                    loading.put(sample,pack);
+                    if (pack == gizmo) gizmoDurations.put(sample,GIZMO_DURATIONS_MS[i-1]);
+                }
             } catch (IOException ignored) {
                 // Leave unavailable samples out of the rotation.
             }
@@ -104,7 +110,8 @@ final class Meows {
         if (stream != 0) {
             previousSample = sample;
             playedAt = now;
-            playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == gizmo ? 860 : ready == wallE ? 530 : LONGEST_CLIP_MS;
+            playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530
+                : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
 }

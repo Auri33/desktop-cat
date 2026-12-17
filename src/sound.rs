@@ -37,11 +37,14 @@ const WALL_E: [&[u8]; 4] = [
     include_bytes!("../assets/wall-e/robot-4.wav"),
 ];
 
-const GIZMO: [&[u8]; 4] = [
-    include_bytes!("../assets/gizmo/chirp-1.wav"),
-    include_bytes!("../assets/gizmo/chirp-2.wav"),
-    include_bytes!("../assets/gizmo/chirp-3.wav"),
-    include_bytes!("../assets/gizmo/chirp-4.wav"),
+const GIZMO: [&[u8]; 7] = [
+    include_bytes!("../assets/gizmo/sound-1.wav"),
+    include_bytes!("../assets/gizmo/sound-2.wav"),
+    include_bytes!("../assets/gizmo/sound-3.wav"),
+    include_bytes!("../assets/gizmo/sound-4.wav"),
+    include_bytes!("../assets/gizmo/sound-5.wav"),
+    include_bytes!("../assets/gizmo/sound-6.wav"),
+    include_bytes!("../assets/gizmo/sound-7.wav"),
 ];
 const PACKS: [&[&[u8]]; 5] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO];
 

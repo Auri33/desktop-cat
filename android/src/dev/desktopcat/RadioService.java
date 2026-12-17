@@ -68,7 +68,6 @@ public final class RadioService extends Service {
         RadioStations.Station station = RadioStations.selected(this);
         if (station == null) { stopSelf(); return START_NOT_STICKY; }
         startForeground(NOTIFICATION,notification(station.name));
-        CatView.prefs(this).edit().putInt("coat",CatView.RADIO_COAT).apply();
         release();
         AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
