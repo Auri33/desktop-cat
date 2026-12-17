@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.os.IBinder;
 import android.provider.Settings;
@@ -24,18 +23,10 @@ public final class OverlayService extends Service {
     private WindowManager.LayoutParams params;
     private CatView pet;
     private LinearLayout surface, radioButtons;
-    private final SharedPreferences.OnSharedPreferenceChangeListener coatChanged = (prefs,key) -> {
-        if ("coat".equals(key) && surface != null && surface.isAttachedToWindow()) show();
-    };
     private float downX,downY;
     private int baseX,baseY;
 
     @Override public IBinder onBind(Intent intent) { return null; }
-
-    @Override public void onCreate() {
-        super.onCreate();
-        CatView.prefs(this).registerOnSharedPreferenceChangeListener(coatChanged);
-    }
 
     @Override public int onStartCommand(Intent intent,int flags,int id) {
         if (intent != null && "stop".equals(intent.getAction())) {
@@ -68,26 +59,24 @@ public final class OverlayService extends Service {
         int size = Math.round(sizes[CatView.prefs(this).getInt("size",1)]*getResources().getDisplayMetrics().density);
         int transparency = CatView.prefs(this).getInt("transparency",0);
         float alpha = OPACITY[Math.max(0,Math.min(transparency,OPACITY.length-1))];
-        boolean radio = CatView.radioSelected(this);
         int buttonsHeight = Math.round(48*getResources().getDisplayMetrics().density);
         if (pet != null) {
-            params.alpha = alpha;
+            pet.setAlpha(alpha);
             params.width = size;
-            params.height = size + (radio ? buttonsHeight : 0);
+            params.height = size + buttonsHeight;
             pet.setLayoutParams(new LinearLayout.LayoutParams(-1,size));
-            radioButtons.setVisibility(radio ? android.view.View.VISIBLE : android.view.View.GONE);
             move(params.x,params.y);
             return;
         }
         windows = getSystemService(WindowManager.class);
-        params = new WindowManager.LayoutParams(size,size + (radio ? buttonsHeight : 0),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        params = new WindowManager.LayoutParams(size,size + buttonsHeight,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
-        params.alpha = alpha;
         params.gravity = Gravity.TOP | Gravity.LEFT;
         params.x = Math.max(0,getResources().getDisplayMetrics().widthPixels-size-12);
         params.y = getResources().getDisplayMetrics().heightPixels/4;
         pet = new CatView(this,true);
+        pet.setAlpha(alpha);
         pet.setOnClickListener(view -> pet.pet());
         pet.setOnTouchListener((view,event) -> {
             switch(event.getActionMasked()) {
@@ -114,7 +103,6 @@ public final class OverlayService extends Service {
         surface.setOrientation(LinearLayout.VERTICAL);
         surface.addView(pet,new LinearLayout.LayoutParams(-1,size));
         radioButtons = new LinearLayout(this);
-        radioButtons.setVisibility(radio ? android.view.View.VISIBLE : android.view.View.GONE);
         addRadioButton("▶",R.string.play_radio,() -> {
             if (!RadioService.active) RadioService.start(this);
         });
@@ -142,7 +130,6 @@ public final class OverlayService extends Service {
     }
 
     @Override public void onDestroy() {
-        CatView.prefs(this).unregisterOnSharedPreferenceChangeListener(coatChanged);
         if (surface != null && surface.isAttachedToWindow()) windows.removeView(surface);
         visible = false;
         super.onDestroy();

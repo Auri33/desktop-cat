@@ -81,6 +81,10 @@ public final class MainActivity extends Activity {
         title.setText(getString(R.string.app_name));
         title.setTextSize(28);
         content.addView(title);
+        button(getString(R.string.play_radio),() -> {
+            if (!RadioService.active) RadioService.start(this);
+        });
+        button(getString(R.string.stop_radio),() -> RadioService.stop(this));
         preview = new CatView(this,true);
         preview.setOnClickListener(v -> preview.pet());
         content.addView(preview,new LinearLayout.LayoutParams(-1,dp(168)));
@@ -104,10 +108,6 @@ public final class MainActivity extends Activity {
         button(getString(R.string.show_overlay),this::overlay);
         button(getString(R.string.hide_overlay),() -> stopService(new Intent(this,OverlayService.class)));
         button(getString(R.string.spotiphone_radio),this::radioOptions);
-        button(getString(R.string.play_radio),() -> {
-            if (!RadioService.active) RadioService.start(this);
-        });
-        button(getString(R.string.stop_radio),() -> RadioService.stop(this));
         button(getString(R.string.coat),() -> options(getString(R.string.coat),getResources().getStringArray(R.array.coat_names),"coat",0,false));
         button(getString(R.string.overlay_size),() -> options(getString(R.string.size),new String[]{getString(R.string.mini),getString(R.string.small),getString(R.string.large)},"size",1,true));
         button(getString(R.string.overlay_transparency),() -> options(getString(R.string.transparency),
