@@ -1374,6 +1374,24 @@ unsafe extern "system" fn window(hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM) ->
         }
         WM_CONTEXTMENU => menu(hwnd),
         WM_LBUTTONDOWN => {
+            let handled = STATE.with(|cell| {
+                let mut state = cell.borrow_mut();
+                let scale = 208. / SIZES[state.size] as f32;
+                let x = l as i16 as f32 * scale;
+                let y = (l >> 16) as i16 as f32 * scale;
+                let Some(play) = art::radio_button_at(x, y) else { return false };
+                if !play {
+                    state.radio_player = None;
+                } else if !state.radio_player.as_ref().is_some_and(radio::Player::active) {
+                    let index = state.station_index;
+                    state.start_radio(index);
+                }
+                true
+            });
+            if handled {
+                paint(hwnd);
+                return 0;
+            }
             ReleaseCapture();
             let mut pt = zeroed();
             GetCursorPos(&mut pt);

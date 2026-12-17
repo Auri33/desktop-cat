@@ -110,6 +110,20 @@ pub const ROWS: [(&[u16], f32, f32); 4] = [
     (&[44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 57], 65., 184.),
 ];
 
+const RADIO_BUTTONS: [(f32, bool); 2] = [(61., true), (111., false)];
+const RADIO_BUTTON_Y: f32 = 190.;
+const RADIO_BUTTON_WIDTH: f32 = 46.;
+const RADIO_BUTTON_HEIGHT: f32 = 17.;
+
+pub fn radio_button_at(x: f32, y: f32) -> Option<bool> {
+    if !(RADIO_BUTTON_Y..RADIO_BUTTON_Y + RADIO_BUTTON_HEIGHT).contains(&y) {
+        return None;
+    }
+    RADIO_BUTTONS.into_iter().find_map(|(left, play)| {
+        (left..left + RADIO_BUTTON_WIDTH).contains(&x).then_some(play)
+    })
+}
+
 pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
     let side = pix.width() as f32;
     if s.green {
@@ -163,6 +177,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
                 .is_some_and(super::radio::Player::playing),
             time,
         );
+        draw_radio_buttons(&mut c, s);
         return;
     }
     if tree {
@@ -375,6 +390,27 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         heart.cubic_to(84., y - 9., 94., y - 16., 98., y - 10.);
         heart.cubic_to(104., y - 17., 112., y - 8., 98., y);
         c.path(heart, 0xf2819e);
+    }
+    draw_radio_buttons(&mut c, s);
+}
+
+fn draw_radio_buttons(c: &mut Canvas<'_>, s: &State) {
+    let active = s.radio_player.as_ref().is_some_and(super::radio::Player::active);
+    for (x, play) in RADIO_BUTTONS {
+        let mut button = PathBuilder::new();
+        button.push_rect(Rect::from_xywh(x, RADIO_BUTTON_Y, RADIO_BUTTON_WIDTH, RADIO_BUTTON_HEIGHT).unwrap());
+        c.path(button, if play == active { 0x426b54 } else { 0x363049 });
+        let center = x + RADIO_BUTTON_WIDTH / 2.;
+        let mut icon = PathBuilder::new();
+        if play {
+            icon.move_to(center - 4., 194.);
+            icon.line_to(center + 5., 198.5);
+            icon.line_to(center - 4., 203.);
+            icon.close();
+        } else {
+            icon.push_rect(Rect::from_xywh(center - 4., 194.5, 8., 8.).unwrap());
+        }
+        c.path(icon, 0xffecd4);
     }
 }
 
