@@ -90,6 +90,7 @@
     <string name="yellow_cat">Geltonas katinas su akiniais</string>
     <string name="wall_e">WALL-E</string>
     <string name="gizmo">Gremlins Gizmo</string>
+    <string name="eve">EVE</string>
     <string-array name="coat_names">
         <item>@string/coal</item>
         <item>@string/amber</item>
@@ -113,6 +114,7 @@
         <item>@string/spotiphone</item>
         <item>@string/wall_e</item>
         <item>@string/gizmo</item>
+        <item>@string/eve</item>
     </string-array>
     <string-array name="eq_bands">
         <item>@string/low</item>
