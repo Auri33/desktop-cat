@@ -52,7 +52,19 @@ const EVE: [&[u8]; 4] = [
     include_bytes!("../assets/eve/tone-3.wav"),
     include_bytes!("../assets/eve/tone-4.wav"),
 ];
-const PACKS: [&[&[u8]]; 6] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE];
+const CHIP: [&[u8]; 4] = [
+    include_bytes!("../assets/chip/tone-1.wav"),
+    include_bytes!("../assets/chip/tone-2.wav"),
+    include_bytes!("../assets/chip/tone-3.wav"),
+    include_bytes!("../assets/chip/tone-4.wav"),
+];
+const DALE: [&[u8]; 4] = [
+    include_bytes!("../assets/dale/tone-1.wav"),
+    include_bytes!("../assets/dale/tone-2.wav"),
+    include_bytes!("../assets/dale/tone-3.wav"),
+    include_bytes!("../assets/dale/tone-4.wav"),
+];
+const PACKS: [&[&[u8]]; 8] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE];
 
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
 static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =

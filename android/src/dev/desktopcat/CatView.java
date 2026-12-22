@@ -14,6 +14,8 @@ final class CatView extends View {
     static final int RADIO_COAT = 19;
     private static final int WALL_E_COAT = 20;
     private static final int GIZMO_COAT = 21;
+    private static final int CHIP_COAT = 23;
+    private static final int DALE_COAT = 24;
     private static final int EVE_COAT = 22;
     private static final int[][] COATS = {
         {0x323049,0x4c4563,0xceea89},{0x29232c,0x514150,0xffbd66},{0xd88745,0xffd294,0x769c63},
@@ -22,9 +24,11 @@ final class CatView extends View {
         {0xe6c6a9,0x69505c,0x83c6fa},{0xf5eee9,0xd6c6d9,0x9dbdfc},{0x65443e,0xa17467,0xffcf78},
         {0x9284b1,0xc7b5d6,0xeed080},{0xbf624c,0xffdfb8,0xc7e186},{0x54867e,0xa8d4b8,0xffdb94}, {0xffd600,0xffb400,0xfff9df},
         {0x252731,0x4c4853,0xfff4e3},{0x246442,0x55a567,0xffd26a},{0xe8a68f,0xf3cbad,0xfffefd},{0x9e5e37,0xf3ddad,0xffc971},
-        {0xc88821,0x7b7468,0x344954},{0xaa6646,0xf5e6d5,0x633c2d},{0xf2f8fd,0xb8cbdd,0x62dbff}
+        {0xc88821,0x7b7468,0x344954},{0xaa6646,0xf5e6d5,0x633c2d},{0xf2f8fd,0xb8cbdd,0x62dbff},
+        {0x975830,0xffdbaa,0x493730},
+        {0xbb743d,0xffe0b0,0xa63d38}
     };
-    private static Bitmap griffin, wallE, gizmo, eve;
+    private static Bitmap chip, dale, griffin, wallE, gizmo, eve;
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
     private static char active;
@@ -66,6 +70,14 @@ final class CatView extends View {
 
     static boolean gizmoSelected(Context context) {
         return prefs(context).getInt("coat",0) == GIZMO_COAT;
+    }
+
+    static boolean chipSelected(Context context) {
+        return prefs(context).getInt("coat",0) == CHIP_COAT;
+    }
+
+    static boolean daleSelected(Context context) {
+        return prefs(context).getInt("coat",0) == DALE_COAT;
     }
 
     static boolean eveSelected(Context context) {
@@ -188,8 +200,10 @@ final class CatView extends View {
         boolean tree = treeSelected(getContext());
         boolean robot = wallESelected(getContext());
         boolean mogwai = gizmoSelected(getContext());
+        boolean chipCoat = chipSelected(getContext());
+        boolean daleCoat = daleSelected(getContext());
         boolean hovering = eveSelected(getContext());
-        boolean character = hovering || robot || mogwai || griffinSelected(getContext());
+        boolean character = daleCoat || chipCoat || hovering || robot || mogwai || griffinSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
@@ -206,7 +220,17 @@ final class CatView extends View {
             drawWallE(c,dy-(reacting ? 3f : 0f),lookX*glance,lookY*glance,
                 sleep || privateMode,reacting);
         } else if (character) {
-            if (hovering) {
+            if (chipCoat || daleCoat) {
+                Bitmap portrait;
+                if (chipCoat) {
+                    if (chip == null) chip = loadPortrait("chip/portrait.png");
+                    portrait = chip;
+                } else {
+                    if (dale == null) dale = loadPortrait("dale/portrait.png");
+                    portrait = dale;
+                }
+                drawPortrait(c,dy,reach>0 || pet,portrait);
+            } else if (hovering) {
                 if (eve == null) eve = loadPortrait("eve/portrait.png");
                 drawPortrait(c,(float)Math.sin(t*2.8)*3f-4f,reach>0 || pet,eve);
             } else if (mogwai) {

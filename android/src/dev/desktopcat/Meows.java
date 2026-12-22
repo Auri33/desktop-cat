@@ -21,6 +21,8 @@ final class Meows {
     private static final List<Integer> bells = new ArrayList<>();
     private static final List<Integer> griffin = new ArrayList<>();
     private static final List<Integer> wallE = new ArrayList<>();
+    private static final List<Integer> dale = new ArrayList<>();
+    private static final List<Integer> chip = new ArrayList<>();
     private static final List<Integer> eve = new ArrayList<>();
     private static final List<Integer> gizmo = new ArrayList<>();
     private static final int[] GIZMO_DURATIONS_MS = {2026,4978,3292,6049,2198,8177,734};
@@ -57,6 +59,8 @@ final class Meows {
         load(context,"griffin/voice-",griffin,11);
         load(context,"wall-e/robot-",wallE,4);
         load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
+        load(context,"chip/tone-",chip,4);
+        load(context,"dale/tone-",dale,4);
         load(context,"eve/tone-",eve,4);
     }
 
@@ -90,6 +94,8 @@ final class Meows {
     }
 
     private static List<Integer> samples(Context context) {
+        if (CatView.daleSelected(context)) return dale;
+        if (CatView.chipSelected(context)) return chip;
         if (CatView.eveSelected(context)) return eve;
         if (CatView.gizmoSelected(context)) return gizmo;
         if (CatView.wallESelected(context)) return wallE;
@@ -114,7 +120,7 @@ final class Meows {
             previousSample = sample;
             playedAt = now;
             playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530 : ready == eve ? 500
-                : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
+                : (ready == chip || ready == dale) ? 500 : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
 }

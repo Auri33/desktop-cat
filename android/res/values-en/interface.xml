@@ -91,6 +91,8 @@
     <string name="wall_e">WALL-E</string>
     <string name="gizmo">Gremlins Gizmo</string>
     <string name="eve">EVE</string>
+    <string name="chip">Chip</string>
+    <string name="dale">Dale</string>
     <string-array name="coat_names">
         <item>@string/coal</item>
         <item>@string/amber</item>
@@ -115,6 +117,8 @@
         <item>@string/wall_e</item>
         <item>@string/gizmo</item>
         <item>@string/eve</item>
+        <item>@string/chip</item>
+        <item>@string/dale</item>
     </string-array>
     <string-array name="eq_bands">
         <item>@string/low</item>
