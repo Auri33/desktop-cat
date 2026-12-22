@@ -64,11 +64,13 @@ const DALE: [&[u8]; 4] = [
     include_bytes!("../assets/dale/tone-3.wav"),
     include_bytes!("../assets/dale/tone-4.wav"),
 ];
-const FROG_CAT: [&[u8]; 4] = [
+const FROG_CAT: [&[u8]; 6] = [
     include_bytes!("../assets/frog-cat/croak-1.wav"),
     include_bytes!("../assets/frog-cat/croak-2.wav"),
+    include_bytes!("../assets/frog-cat/croak-3.wav"),
     MEOWS[0],
     MEOWS[1],
+    MEOWS[2],
 ];
 const PACKS: [&[&[u8]]; 9] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE, &FROG_CAT];
 

@@ -62,8 +62,8 @@ final class Meows {
         load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
         load(context,"chip/tone-",chip,4);
         load(context,"dale/tone-",dale,4);
-        load(context,"frog-cat/croak-",frogCat,2);
-        load(context,"meow/meow-",frogCat,2);
+        load(context,"frog-cat/croak-",frogCat,3);
+        load(context,"meow/meow-",frogCat,3);
         load(context,"eve/tone-",eve,4);
     }
 
@@ -124,7 +124,7 @@ final class Meows {
             previousSample = sample;
             playedAt = now;
             playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530 : ready == eve ? 500
-                : (ready == chip || ready == dale) ? 500 : ready == frogCat ? 1700
+                : (ready == chip || ready == dale) ? 500 : ready == frogCat ? 2540
                 : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
