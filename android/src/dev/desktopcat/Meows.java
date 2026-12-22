@@ -124,7 +124,8 @@ final class Meows {
             previousSample = sample;
             playedAt = now;
             playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530 : ready == eve ? 500
-                : (ready == chip || ready == dale) ? 500 : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
+                : (ready == chip || ready == dale) ? 500 : ready == frogCat ? 1700
+                : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
 }
