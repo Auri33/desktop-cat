@@ -21,6 +21,7 @@ final class Meows {
     private static final List<Integer> bells = new ArrayList<>();
     private static final List<Integer> griffin = new ArrayList<>();
     private static final List<Integer> wallE = new ArrayList<>();
+    private static final List<Integer> frogCat = new ArrayList<>();
     private static final List<Integer> dale = new ArrayList<>();
     private static final List<Integer> chip = new ArrayList<>();
     private static final List<Integer> eve = new ArrayList<>();
@@ -61,6 +62,8 @@ final class Meows {
         load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
         load(context,"chip/tone-",chip,4);
         load(context,"dale/tone-",dale,4);
+        load(context,"frog-cat/croak-",frogCat,2);
+        load(context,"meow/meow-",frogCat,2);
         load(context,"eve/tone-",eve,4);
     }
 
@@ -94,6 +97,7 @@ final class Meows {
     }
 
     private static List<Integer> samples(Context context) {
+        if (CatView.frogCatSelected(context)) return frogCat;
         if (CatView.daleSelected(context)) return dale;
         if (CatView.chipSelected(context)) return chip;
         if (CatView.eveSelected(context)) return eve;

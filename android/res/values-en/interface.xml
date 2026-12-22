@@ -93,6 +93,7 @@
     <string name="eve">EVE</string>
     <string name="chip">Chip</string>
     <string name="dale">Dale</string>
+    <string name="frog_cat">Frog Cat</string>
     <string-array name="coat_names">
         <item>@string/coal</item>
         <item>@string/amber</item>
@@ -119,6 +120,7 @@
         <item>@string/eve</item>
         <item>@string/chip</item>
         <item>@string/dale</item>
+        <item>@string/frog_cat</item>
     </string-array>
     <string-array name="eq_bands">
         <item>@string/low</item>

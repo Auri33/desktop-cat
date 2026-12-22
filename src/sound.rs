@@ -64,7 +64,13 @@ const DALE: [&[u8]; 4] = [
     include_bytes!("../assets/dale/tone-3.wav"),
     include_bytes!("../assets/dale/tone-4.wav"),
 ];
-const PACKS: [&[&[u8]]; 8] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE];
+const FROG_CAT: [&[u8]; 4] = [
+    include_bytes!("../assets/frog-cat/croak-1.wav"),
+    include_bytes!("../assets/frog-cat/croak-2.wav"),
+    MEOWS[0],
+    MEOWS[1],
+];
+const PACKS: [&[&[u8]]; 9] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE, &FROG_CAT];
 
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
 static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =
