@@ -90,8 +90,14 @@ thread_local! {
         .expect("bundled Gizmo portrait is valid");
     static GRIFFIN: Pixmap = griffin_sprite();
     static FONT: Option<fontdue::Font> = {
+        #[cfg(target_os = "macos")]
+        let path = std::path::PathBuf::from("/System/Library/Fonts/Supplemental/Arial.ttf");
+        #[cfg(not(target_os = "macos"))]
+        let path = {
         let root = std::env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into());
-        std::fs::read(std::path::PathBuf::from(root).join("Fonts/segoeui.ttf")).ok()
+            std::path::PathBuf::from(root).join("Fonts/segoeui.ttf")
+        };
+        std::fs::read(path).ok()
             .and_then(|bytes| fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default()).ok())
     };
 }
@@ -190,9 +196,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
     if radio {
         draw_spotiphone(
             &mut c,
-            s.radio_player
-                .as_ref()
-                .is_some_and(super::radio::Player::playing),
+            s.radio_playing(),
             time,
         );
         draw_radio_buttons(&mut c, s);
@@ -415,7 +419,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
 }
 
 fn draw_radio_buttons(c: &mut Canvas<'_>, s: &State) {
-    let active = s.radio_player.as_ref().is_some_and(super::radio::Player::active);
+    let active = s.radio_active();
     for (x, play) in RADIO_BUTTONS {
         let mut button = PathBuilder::new();
         button.push_rect(Rect::from_xywh(x, RADIO_BUTTON_Y, RADIO_BUTTON_WIDTH, RADIO_BUTTON_HEIGHT).unwrap());

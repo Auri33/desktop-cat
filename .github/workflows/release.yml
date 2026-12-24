@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  windows-android:
     runs-on: windows-2022
     env:
       DESKTOP_CAT_GITHUB_REPO: ${{ github.repository }}
@@ -50,11 +50,43 @@ jobs:
               Remove-Item -LiteralPath $key -ErrorAction SilentlyContinue
           }
 
-      - name: Publish both assets together
-        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-android
+          path: |
+            target/release/desktop-cat.exe
+            android/build/desktop-cat-android.apk
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    env:
+      DESKTOP_CAT_GITHUB_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal macOS app
+        run: DESKTOP_CAT_VERSION="${GITHUB_REF_NAME#v}" bash macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: macos/build/desktop-cat-macos.zip
+          if-no-files-found: error
+
+  release:
+    needs: [windows-android, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish all platform assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME target/release/desktop-cat.exe android/build/desktop-cat-android.apk --verify-tag --generate-notes --latest
-          exit $LASTEXITCODE
+          gh release create "$GITHUB_REF_NAME" \
+            artifacts/windows-android/target/release/desktop-cat.exe \
+            artifacts/windows-android/android/build/desktop-cat-android.apk \
+            artifacts/macos/desktop-cat-macos.zip \
+            --verify-tag --generate-notes --latest
 
