@@ -78,6 +78,8 @@ thread_local! {
         .expect("bundled WALL-E portrait is valid");
     static CHIP: Pixmap = Pixmap::decode_png(include_bytes!("../assets/chip/portrait.png"))
         .expect("bundled Chip portrait is valid");
+    static PIKACHU: Pixmap = Pixmap::decode_png(include_bytes!("../assets/pikachu/portrait.png"))
+        .expect("bundled Pikachu portrait is valid");
     static FROG_CAT: Pixmap = Pixmap::decode_png(include_bytes!("../assets/frog-cat/portrait.png"))
         .expect("bundled Frog Cat portrait is valid");
     static DALE: Pixmap = Pixmap::decode_png(include_bytes!("../assets/dale/portrait.png"))
@@ -148,10 +150,11 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
     let wall_e = s.colors[..3] == super::WALL_E_COAT;
     let gizmo = s.colors[..3] == super::GIZMO_COAT;
     let chip = s.colors[..3] == super::CHIP_COAT;
+    let pikachu = s.colors[..3] == super::PIKACHU_COAT;
     let frog_cat = s.colors[..3] == super::FROG_CAT_COAT;
     let dale = s.colors[..3] == super::DALE_COAT;
     let eve = s.colors[..3] == super::EVE_COAT;
-    let portrait = frog_cat || dale || chip || eve || gizmo || s.colors[..3] == super::GRIFFIN_COAT;
+    let portrait = pikachu || frog_cat || dale || chip || eve || gizmo || s.colors[..3] == super::GRIFFIN_COAT;
     let tree = s.colors[..3] == super::TREE_COAT;
     let rose = s.colors[..3] == super::ROSE_COAT;
     let reader = s.colors[..3] == super::READER_COAT;
@@ -205,9 +208,9 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         let bounce = breath - if typing || click || pet { 3. } else { 0. };
         draw_wall_e(&mut c, bounce, gaze, sleep || s.eyes_closed(), typing || click || pet);
     } else if portrait {
-        let sprite = if frog_cat { &FROG_CAT } else if dale { &DALE } else if chip { &CHIP } else if eve { &EVE } else if gizmo { &GIZMO } else { &GRIFFIN };
+        let sprite = if pikachu { &PIKACHU } else if frog_cat { &FROG_CAT } else if dale { &DALE } else if chip { &CHIP } else if eve { &EVE } else if gizmo { &GIZMO } else { &GRIFFIN };
         let lift = if eve { (time * 2.8).sin() * 3. - 4. } else { breath };
-        sprite.with(|bitmap| draw_portrait(&mut c, side, lift, typing || ((eve || frog_cat) && click), s.paw, bitmap));
+        sprite.with(|bitmap| draw_portrait(&mut c, side, lift, typing || ((eve || frog_cat || pikachu) && click), s.paw, bitmap));
     } else {
         let mut tail = PathBuilder::new();
         tail.move_to(132., 124.);

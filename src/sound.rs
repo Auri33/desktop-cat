@@ -72,7 +72,18 @@ const FROG_CAT: [&[u8]; 6] = [
     MEOWS[1],
     MEOWS[2],
 ];
-const PACKS: [&[&[u8]]; 9] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE, &FROG_CAT];
+const PIKACHU: [&[u8]; 9] = [
+    include_bytes!("../assets/pikachu/sound-1.wav"),
+    include_bytes!("../assets/pikachu/sound-2.wav"),
+    include_bytes!("../assets/pikachu/sound-3.wav"),
+    include_bytes!("../assets/pikachu/sound-4.wav"),
+    include_bytes!("../assets/pikachu/sound-5.wav"),
+    include_bytes!("../assets/pikachu/sound-6.wav"),
+    include_bytes!("../assets/pikachu/sound-7.wav"),
+    include_bytes!("../assets/pikachu/sound-8.wav"),
+    include_bytes!("../assets/pikachu/sound-9.wav"),
+];
+const PACKS: [&[&[u8]]; 10] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE, &FROG_CAT, &PIKACHU];
 
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
 static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =

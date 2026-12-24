@@ -21,13 +21,15 @@ final class Meows {
     private static final List<Integer> bells = new ArrayList<>();
     private static final List<Integer> griffin = new ArrayList<>();
     private static final List<Integer> wallE = new ArrayList<>();
+    private static final List<Integer> pikachu = new ArrayList<>();
+    private static final int[] PIKACHU_DURATIONS_MS = {1364,7103,3571,2698,2785,2162,7668,2216,1040};
     private static final List<Integer> frogCat = new ArrayList<>();
     private static final List<Integer> dale = new ArrayList<>();
     private static final List<Integer> chip = new ArrayList<>();
     private static final List<Integer> eve = new ArrayList<>();
     private static final List<Integer> gizmo = new ArrayList<>();
     private static final int[] GIZMO_DURATIONS_MS = {2026,4978,3292,6049,2198,8177,734};
-    private static final SparseIntArray gizmoDurations = new SparseIntArray();
+    private static final SparseIntArray sampleDurations = new SparseIntArray();
     private static final Map<Integer,List<Integer>> loading = new HashMap<>();
     private static SoundPool pool;
     private static int previousSample;
@@ -62,6 +64,7 @@ final class Meows {
         load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
         load(context,"chip/tone-",chip,4);
         load(context,"dale/tone-",dale,4);
+        load(context,"pikachu/sound-",pikachu,PIKACHU_DURATIONS_MS.length);
         load(context,"frog-cat/croak-",frogCat,3);
         load(context,"meow/meow-",frogCat,3);
         load(context,"eve/tone-",eve,4);
@@ -73,7 +76,8 @@ final class Meows {
                 int sample = pool.load(wav,1);
                 if (sample != 0) {
                     loading.put(sample,pack);
-                    if (pack == gizmo) gizmoDurations.put(sample,GIZMO_DURATIONS_MS[i-1]);
+                    if (pack == gizmo) sampleDurations.put(sample,GIZMO_DURATIONS_MS[i-1]);
+                    if (pack == pikachu) sampleDurations.put(sample,PIKACHU_DURATIONS_MS[i-1]);
                 }
             } catch (IOException ignored) {
                 // Leave unavailable samples out of the rotation.
@@ -97,6 +101,7 @@ final class Meows {
     }
 
     private static List<Integer> samples(Context context) {
+        if (CatView.pikachuSelected(context)) return pikachu;
         if (CatView.frogCatSelected(context)) return frogCat;
         if (CatView.daleSelected(context)) return dale;
         if (CatView.chipSelected(context)) return chip;
@@ -125,7 +130,7 @@ final class Meows {
             playedAt = now;
             playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530 : ready == eve ? 500
                 : (ready == chip || ready == dale) ? 500 : ready == frogCat ? 2540
-                : gizmoDurations.get(sample,(int)LONGEST_CLIP_MS);
+                : sampleDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
 }

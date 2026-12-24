@@ -15,6 +15,7 @@ final class CatView extends View {
     private static final int WALL_E_COAT = 20;
     private static final int GIZMO_COAT = 21;
     private static final int CHIP_COAT = 23;
+    private static final int PIKACHU_COAT = 26;
     private static final int FROG_CAT_COAT = 25;
     private static final int DALE_COAT = 24;
     private static final int EVE_COAT = 22;
@@ -28,9 +29,10 @@ final class CatView extends View {
         {0xc88821,0x7b7468,0x344954},{0xaa6646,0xf5e6d5,0x633c2d},{0xf2f8fd,0xb8cbdd,0x62dbff},
         {0x975830,0xffdbaa,0x493730},
         {0xbb743d,0xffe0b0,0xa63d38},
-        {0xc1db4c,0xf6f5ef,0x287987}
+        {0xc1db4c,0xf6f5ef,0x287987},
+        {0xffcf31,0xffdf55,0xe65a40}
     };
-    private static Bitmap frogCat, chip, dale, griffin, wallE, gizmo, eve;
+    private static Bitmap pikachu, frogCat, chip, dale, griffin, wallE, gizmo, eve;
     private static long activity = SystemClock.uptimeMillis();
     private static long typed;
     private static char active;
@@ -76,6 +78,10 @@ final class CatView extends View {
 
     static boolean chipSelected(Context context) {
         return prefs(context).getInt("coat",0) == CHIP_COAT;
+    }
+
+    static boolean pikachuSelected(Context context) {
+        return prefs(context).getInt("coat",0) == PIKACHU_COAT;
     }
 
     static boolean frogCatSelected(Context context) {
@@ -207,10 +213,11 @@ final class CatView extends View {
         boolean robot = wallESelected(getContext());
         boolean mogwai = gizmoSelected(getContext());
         boolean chipCoat = chipSelected(getContext());
+        boolean pikachuCoat = pikachuSelected(getContext());
         boolean frogCatCoat = frogCatSelected(getContext());
         boolean daleCoat = daleSelected(getContext());
         boolean hovering = eveSelected(getContext());
-        boolean character = frogCatCoat || daleCoat || chipCoat || hovering || robot || mogwai || griffinSelected(getContext());
+        boolean character = pikachuCoat || frogCatCoat || daleCoat || chipCoat || hovering || robot || mogwai || griffinSelected(getContext());
         int fur = coat[0], mark = coat[1], eye = coat[2];
         float dy = (float)Math.sin(t*2.7)*1.2f + (sleep ? 3 : 0);
         float tail = (float)Math.sin(t*2.4)*(sleep ? 2 : 5);
@@ -227,7 +234,10 @@ final class CatView extends View {
             drawWallE(c,dy-(reacting ? 3f : 0f),lookX*glance,lookY*glance,
                 sleep || privateMode,reacting);
         } else if (character) {
-            if (frogCatCoat) {
+            if (pikachuCoat) {
+                if (pikachu == null) pikachu = loadPortrait("pikachu/portrait.png");
+                drawPortrait(c,dy,reach>0 || pet,pikachu);
+            } else if (frogCatCoat) {
                 if (frogCat == null) frogCat = loadPortrait("frog-cat/portrait.png");
                 drawPortrait(c,dy,reach>0 || pet,frogCat);
             } else if (chipCoat || daleCoat) {

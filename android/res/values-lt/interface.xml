@@ -94,6 +94,7 @@
     <string name="chip">Čipas</string>
     <string name="dale">Deilas</string>
     <string name="frog_cat">Katė-varlytė</string>
+    <string name="pikachu">Pikaču</string>
     <string-array name="coat_names">
         <item>@string/coal</item>
         <item>@string/amber</item>
@@ -121,6 +122,7 @@
         <item>@string/chip</item>
         <item>@string/dale</item>
         <item>@string/frog_cat</item>
+        <item>@string/pikachu</item>
     </string-array>
     <string-array name="eq_bands">
         <item>@string/low</item>

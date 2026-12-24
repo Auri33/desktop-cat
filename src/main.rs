@@ -40,6 +40,7 @@ const READER_COAT: [u32; 3] = [0xffd600, 0xffb400, 0xfff9df];
 const ROSE_COAT: [u32; 3] = [0x252731, 0x4c4853, 0xfff4e3];
 const TREE_COAT: [u32; 3] = [0x246442, 0x55a567, 0xffd26a];
 const GRIFFIN_COAT: [u32; 3] = [0xe8a68f, 0xf3cbad, 0xfffefd];
+const PIKACHU_COAT: [u32; 3] = [0xffcf31, 0xffdf55, 0xe65a40];
 const FROG_CAT_COAT: [u32; 3] = [0xc1db4c, 0xf6f5ef, 0x287987];
 const CHIP_COAT: [u32; 3] = [0x975830, 0xffdbaa, 0x493730];
 const DALE_COAT: [u32; 3] = [0xbb743d, 0xffe0b0, 0xa63d38];
@@ -47,7 +48,7 @@ const EVE_COAT: [u32; 3] = [0xf2f8fd, 0xb8cbdd, 0x62dbff];
 const GIZMO_COAT: [u32; 3] = [0xaa6646, 0xf5e6d5, 0x633c2d];
 const WALL_E_COAT: [u32; 3] = [0xc88821, 0x7b7468, 0x344954];
 const RADIO_COAT: [u32; 3] = [0x9e5e37, 0xf3ddad, 0xffc971];
-const COATS: [([&str; 3], u32, u32, u32); 26] = [
+const COATS: [([&str; 3], u32, u32, u32); 27] = [
     (
         ["Уголёк", "Coal", "Angliukas"],
         0x323049,
@@ -176,6 +177,7 @@ const COATS: [([&str; 3], u32, u32, u32); 26] = [
     (["Чип", "Chip", "Čipas"], CHIP_COAT[0], CHIP_COAT[1], CHIP_COAT[2]),
     (["Дейл", "Dale", "Deilas"], DALE_COAT[0], DALE_COAT[1], DALE_COAT[2]),
     (["Квакошка", "Frog Cat", "Katė-varlytė"], FROG_CAT_COAT[0], FROG_CAT_COAT[1], FROG_CAT_COAT[2]),
+    (["Пикачу", "Pikachu", "Pikaču"], PIKACHU_COAT[0], PIKACHU_COAT[1], PIKACHU_COAT[2]),
 ];
 
 const WINDOW_TITLE: [&str; 3] = ["Кот на рабочем столе", "Desktop Cat", "Darbalaukio katinas"];
@@ -435,6 +437,7 @@ impl State {
             color if color == CHIP_COAT => 6,
             color if color == DALE_COAT => 7,
             color if color == FROG_CAT_COAT => 8,
+            color if color == PIKACHU_COAT => 9,
             color if color == EVE_COAT => 5,
             _ => 0,
         }
