@@ -175,7 +175,7 @@ const COATS: [([&str; 3], u32, u32, u32); 27] = [
     (["Gremlins Gizmo"; 3], GIZMO_COAT[0], GIZMO_COAT[1], GIZMO_COAT[2]),
     (["EVE"; 3], EVE_COAT[0], EVE_COAT[1], EVE_COAT[2]),
     (["Чип", "Chip", "Čipas"], CHIP_COAT[0], CHIP_COAT[1], CHIP_COAT[2]),
-    (["Дейл", "Dale", "Deilas"], DALE_COAT[0], DALE_COAT[1], DALE_COAT[2]),
+    (["Чип и Дейл", "Chip and Dale", "Čipas ir Deilas"], DALE_COAT[0], DALE_COAT[1], DALE_COAT[2]),
     (["Квакошка", "Frog Cat", "Katė-varlytė"], FROG_CAT_COAT[0], FROG_CAT_COAT[1], FROG_CAT_COAT[2]),
     (["Пикачу", "Pikachu", "Pikaču"], PIKACHU_COAT[0], PIKACHU_COAT[1], PIKACHU_COAT[2]),
 ];

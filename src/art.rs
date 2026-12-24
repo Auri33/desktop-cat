@@ -83,7 +83,7 @@ thread_local! {
     static FROG_CAT: Pixmap = Pixmap::decode_png(include_bytes!("../assets/frog-cat/portrait.png"))
         .expect("bundled Frog Cat portrait is valid");
     static DALE: Pixmap = Pixmap::decode_png(include_bytes!("../assets/dale/portrait.png"))
-        .expect("bundled Dale portrait is valid");
+        .expect("bundled Chip and Dale portrait is valid");
     static EVE: Pixmap = Pixmap::decode_png(include_bytes!("../assets/eve/portrait.png"))
         .expect("bundled EVE portrait is valid");
     static GIZMO: Pixmap = Pixmap::decode_png(include_bytes!("../assets/gizmo/portrait.png"))

@@ -58,11 +58,10 @@ const CHIP: [&[u8]; 4] = [
     include_bytes!("../assets/chip/tone-3.wav"),
     include_bytes!("../assets/chip/tone-4.wav"),
 ];
-const DALE: [&[u8]; 4] = [
+const DALE: [&[u8]; 3] = [
     include_bytes!("../assets/dale/tone-1.wav"),
     include_bytes!("../assets/dale/tone-2.wav"),
     include_bytes!("../assets/dale/tone-3.wav"),
-    include_bytes!("../assets/dale/tone-4.wav"),
 ];
 const FROG_CAT: [&[u8]; 6] = [
     include_bytes!("../assets/frog-cat/croak-1.wav"),

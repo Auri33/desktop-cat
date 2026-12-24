@@ -25,6 +25,7 @@ final class Meows {
     private static final int[] PIKACHU_DURATIONS_MS = {1364,7103,3571,2698,2785,2162,7668,2216,1040};
     private static final List<Integer> frogCat = new ArrayList<>();
     private static final List<Integer> dale = new ArrayList<>();
+    private static final int[] DALE_DURATIONS_MS = {2954,3370,5538};
     private static final List<Integer> chip = new ArrayList<>();
     private static final List<Integer> eve = new ArrayList<>();
     private static final List<Integer> gizmo = new ArrayList<>();
@@ -63,7 +64,7 @@ final class Meows {
         load(context,"wall-e/robot-",wallE,4);
         load(context,"gizmo/sound-",gizmo,GIZMO_DURATIONS_MS.length);
         load(context,"chip/tone-",chip,4);
-        load(context,"dale/tone-",dale,4);
+        load(context,"dale/tone-",dale,DALE_DURATIONS_MS.length);
         load(context,"pikachu/sound-",pikachu,PIKACHU_DURATIONS_MS.length);
         load(context,"frog-cat/croak-",frogCat,3);
         load(context,"meow/meow-",frogCat,3);
@@ -76,6 +77,7 @@ final class Meows {
                 int sample = pool.load(wav,1);
                 if (sample != 0) {
                     loading.put(sample,pack);
+                    if (pack == dale) sampleDurations.put(sample,DALE_DURATIONS_MS[i-1]);
                     if (pack == gizmo) sampleDurations.put(sample,GIZMO_DURATIONS_MS[i-1]);
                     if (pack == pikachu) sampleDurations.put(sample,PIKACHU_DURATIONS_MS[i-1]);
                 }
@@ -129,7 +131,7 @@ final class Meows {
             previousSample = sample;
             playedAt = now;
             playingDuration = ready == griffin ? 2500 : ready == bells ? 1040 : ready == wallE ? 530 : ready == eve ? 500
-                : (ready == chip || ready == dale) ? 500 : ready == frogCat ? 2540
+                : ready == chip ? 500 : ready == frogCat ? 2540
                 : sampleDurations.get(sample,(int)LONGEST_CLIP_MS);
         }
     }
