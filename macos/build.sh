@@ -24,7 +24,7 @@ for arch in aarch64 x86_64; do
         -liconv -o "$output/desktop-cat-$arch"
 done
 lipo -create "$output/desktop-cat-aarch64" "$output/desktop-cat-x86_64" -output "$app/Contents/MacOS/desktop-cat"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/desktop-cat"
+lipo "$app/Contents/MacOS/desktop-cat" -verify_arch arm64 x86_64
 ditto "$root/assets" "$app/Contents/Resources/assets"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
