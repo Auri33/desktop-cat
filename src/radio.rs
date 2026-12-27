@@ -57,7 +57,7 @@ fn parse(contents: &str) -> Vec<Station> {
                 name: name.chars().take(100).collect(),
                 url: line.to_owned(),
             });
-            if stations.len() == MAX_STATIONS {
+            if stations.len() == MAX_STATIONS + 2 {
                 break;
             }
         }

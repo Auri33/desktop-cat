@@ -152,6 +152,20 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         transform: Transform::from_scale(side / 208., side / 208.),
     };
     let [fur, mark, iris, base, key, mouse] = s.colors;
+    static IMAGES: [std::sync::OnceLock<Option<Pixmap>>; super::COATS.len()] =
+        [const { std::sync::OnceLock::new() }; super::COATS.len()];
+    let custom = super::coat_index(&s.colors).and_then(|index| {
+        IMAGES[index].get_or_init(|| {
+            let path = super::custom_dir().join(format!("{index}.png"));
+            if path.metadata().ok()?.len() > 4_000_000 { return None; }
+            let bytes = std::fs::read(path).ok()?;
+            let dimensions = bytes.get(16..24)?;
+            if dimensions.chunks_exact(4).any(|v| u32::from_be_bytes(v.try_into().unwrap()) > 1024) {
+                return None;
+            }
+            Pixmap::decode_png(&bytes).ok()
+        }).as_ref()
+    });
     let radio = s.colors[..3] == super::RADIO_COAT;
     let wall_e = s.colors[..3] == super::WALL_E_COAT;
     let gizmo = s.colors[..3] == super::GIZMO_COAT;
@@ -193,7 +207,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
             0.
         };
 
-    if radio {
+    if radio && custom.is_none() {
         draw_spotiphone(
             &mut c,
             s.radio_playing(),
@@ -202,7 +216,9 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
         draw_radio_buttons(&mut c, s);
         return;
     }
-    if tree {
+    if let Some(bitmap) = custom {
+        draw_portrait(&mut c, side, breath, typing || click, s.paw, bitmap);
+    } else if tree {
         draw_tree(&mut c, typing || click, s.tree_phase);
     } else if wall_e {
         let gaze = [
@@ -381,7 +397,7 @@ pub fn draw(pix: &mut Pixmap, s: &State, cursor_x: f32, cursor_y: f32) {
 
     for (right, x) in [(false, 78.), (true, 125.)]
         .into_iter()
-        .filter(|_| !tree && !portrait && !wall_e)
+        .filter(|_| custom.is_none() && !tree && !portrait && !wall_e)
     {
         let (mut end_x, mut end_y) = (x, 135.);
         if (click || scroll) && !right {

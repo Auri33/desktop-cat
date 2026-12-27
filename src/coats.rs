@@ -142,3 +142,16 @@ pub const COATS: [([&str; 3], u32, u32, u32); 27] = [
     (["Квакошка", "Frog Cat", "Katė-varlytė"], FROG_CAT_COAT[0], FROG_CAT_COAT[1], FROG_CAT_COAT[2]),
     (["Пикачу", "Pikachu", "Pikaču"], PIKACHU_COAT[0], PIKACHU_COAT[1], PIKACHU_COAT[2]),
 ];
+pub fn coat_index(colors: &[u32]) -> Option<usize> {
+    COATS.iter().position(|&(_, a, b, c)| colors[..3] == [a, b, c])
+}
+
+pub fn custom_dir() -> std::path::PathBuf {
+    #[cfg(target_os = "macos")]
+    let root = std::env::var_os("HOME").map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir).join("Library/Application Support/DesktopCat");
+    #[cfg(not(target_os = "macos"))]
+    let root = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir).join("DesktopCat");
+    root.join("custom")
+}

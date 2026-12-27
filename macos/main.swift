@@ -68,6 +68,10 @@ final class PetView: NSView {
 
 final class DesktopCat: NSObject, NSApplicationDelegate {
     private let prefs = UserDefaults.standard
+    private let dataDirectory = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/DesktopCat")
+    private var customDirectory: URL { dataDirectory.appendingPathComponent("custom") }
+    private var editedPlaylist: URL { customDirectory.appendingPathComponent("stations.m3u") }
     private let born = ProcessInfo.processInfo.systemUptime
     private var typed: Float = -100, clicked: Float = -100, scrolled: Float = -100
     private var scan: UInt16 = 0, paw = false, phase = false
@@ -99,7 +103,16 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
                                   "size": 208, "opacity": 1.0, "language": 0])
         if let file = Bundle.main.url(forResource: "christmas", withExtension: "m3u", subdirectory: "assets/radio"),
            let text = try? String(contentsOf: file, encoding: .utf8) { stations = Station.parse(text) }
-        stations += Station.parse(prefs.string(forKey: "stations") ?? "")
+        let legacy = prefs.string(forKey: "stations") ?? ""
+        if let edited = try? String(contentsOf: editedPlaylist, encoding: .utf8) {
+            stations = Station.parse(edited)
+        } else {
+            stations += Station.parse(legacy)
+            if !legacy.isEmpty {
+                try? FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+                try? legacy.write(to: dataDirectory.appendingPathComponent("stations.m3u"), atomically: true, encoding: .utf8)
+            }
+        }
         let side = CGFloat(prefs.integer(forKey: "size"))
         let origin = NSScreen.main?.visibleFrame.origin ?? .zero
         panel = NSPanel(contentRect: NSRect(x: origin.x+36, y: origin.y+46, width: side, height: side),
@@ -107,7 +120,7 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = .floating
+        panel.level = prefs.bool(forKey: "normalWindowLevel") ? .normal : .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovable = true
         panel.alphaValue = CGFloat(prefs.double(forKey: "opacity"))
@@ -206,9 +219,11 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         case 26: pack = [("pikachu", "sound-", 9)]
         default: pack = [("meow", "meow-", 4)]
         }
-        let clips = pack.flatMap { directory, prefix, count in
+        let custom = (0..<16).map { customDirectory.appendingPathComponent("\(coat)-\($0).wav") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        let clips = custom.isEmpty ? pack.flatMap { directory, prefix, count in
             (1...count).compactMap { Bundle.main.url(forResource: prefix + String($0), withExtension: "wav", subdirectory: "assets/" + directory) }
-        }
+        } : custom
         guard let clip = clips.filter({ $0 != lastSound }).randomElement() ?? clips.first,
               let player = try? AVAudioPlayer(contentsOf: clip) else { return }
         player.volume = Float(prefs.double(forKey: "soundVolume"))
@@ -246,6 +261,8 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
 
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
+        add(menu, tr("Поверх всех окон", "Always on top", "Visada viršuje"),
+            #selector(toggleWindowLevel(_:)), 0, panel.level == .floating)
         submenu(menu, tr("Язык интерфейса", "Interface language", "Sąsajos kalba")) { list in
             for (index, label) in ["Русский", "English", "Lietuvių"].enumerated() {
                 add(list, label, #selector(changeLanguage(_:)), index, language == index)
@@ -294,6 +311,12 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         status.button?.performClick(nil)
         status.menu = nil
     }
+    @objc private func toggleWindowLevel(_ item: NSMenuItem) {
+        let normal = panel.level == .floating
+        panel.level = normal ? .normal : .floating
+        prefs.set(normal, forKey: "normalWindowLevel")
+        panel.orderFrontRegardless()
+    }
     @objc private func changeLanguage(_ item: NSMenuItem) { prefs.set(item.tag, forKey: "language") }
     @objc private func changeCoat(_ item: NSMenuItem) { prefs.set(item.tag, forKey: "coat"); view.needsDisplay = true }
     @objc private func changeSize(_ item: NSMenuItem) {
@@ -334,7 +357,21 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
                 added.append("#EXTINF:-1,\(station.name)\n\(station.url.absoluteString)\n")
             }
         }
-        if !added.isEmpty { prefs.set((prefs.string(forKey: "stations") ?? "") + added.joined(), forKey: "stations") }
+        guard !added.isEmpty else { return }
+        do {
+            if FileManager.default.fileExists(atPath: editedPlaylist.path) {
+                let current = try String(contentsOf: editedPlaylist, encoding: .utf8)
+                try (current + "\n" + added.joined()).write(to: editedPlaylist, atomically: true, encoding: .utf8)
+            } else {
+                let contents = (prefs.string(forKey: "stations") ?? "") + added.joined()
+                try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+                try contents.write(to: dataDirectory.appendingPathComponent("stations.m3u"), atomically: true, encoding: .utf8)
+                prefs.set(contents, forKey: "stations")
+            }
+        } catch {
+            stations.removeLast(added.count)
+            message("Desktop Cat", error.localizedDescription)
+        }
     }
 
     @objc private func keyboardPermissions(_ sender: Any?) {

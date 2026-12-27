@@ -82,6 +82,7 @@ struct State {
     colors: Palette,
     profiles: Vec<Palette>,
     green: bool,
+    always_on_top: bool,
     private: bool,
     password_field: bool,
     speech_enabled: bool,
@@ -122,6 +123,7 @@ impl State {
             ],
             profiles: Vec::new(),
             green: false,
+            always_on_top: true,
             private: false,
             password_field: false,
             speech_enabled: false,
@@ -140,11 +142,17 @@ impl State {
             speaker: None,
             position: None,
         };
-        if let Ok(imported) = radio::load(&settings().with_file_name("stations.m3u")) {
-            s.stations.extend(imported);
+        if let Ok(custom) = radio::load(&custom_dir().join("stations.m3u")) {
+            s.stations = custom;
+        } else if let Ok(imported) = radio::load(&settings().with_file_name("stations.m3u")) {
+            s.stations.extend(imported.into_iter().take(radio::MAX_STATIONS));
         }
         if let Ok(data) = fs::read_to_string(settings()) {
             for (i, line) in data.lines().enumerate() {
+                if let Some(value) = line.strip_prefix("always-on-top ") {
+                    s.always_on_top = value != "0";
+                    continue;
+                }
                 if let Some(code) = line.strip_prefix("language ") {
                     if let Some(language) =
                         Language::ALL.into_iter().find(|lang| lang.code() == code)
@@ -286,6 +294,9 @@ impl State {
     }
 
     fn sound_pack(&self) -> usize {
+        if let Some(pack) = coat_index(&self.colors).and_then(sound::custom_pack) {
+            return pack;
+        }
         match &self.colors[..3] {
             color if color == TREE_COAT => 1,
             color if color == GRIFFIN_COAT => 2,
@@ -301,6 +312,7 @@ impl State {
     }
 
     fn start_radio(&mut self, index: usize) {
+        if index >= self.stations.len() { return; }
         self.radio_player = None;
         self.station_index = index;
         self.radio_player = radio::Player::start(
@@ -330,9 +342,14 @@ impl State {
             return false;
         }
         let mut stations = self.stations.clone();
-        let defaults = radio::defaults().len();
+        let edited = custom_dir().join("stations.m3u");
+        let (output, defaults) = if edited.exists() {
+            (edited, 0)
+        } else {
+            (settings().with_file_name("stations.m3u"), radio::defaults().len().min(stations.len()))
+        };
         for station in incoming {
-            if stations.len() >= defaults + radio::MAX_STATIONS {
+            if stations.len() >= radio::MAX_STATIONS + 2 {
                 break;
             }
             if !stations.iter().any(|existing| existing.url == station.url) {
@@ -340,7 +357,7 @@ impl State {
             }
         }
         if radio::save(
-            &settings().with_file_name("stations.m3u"),
+            &output,
             &stations[defaults..],
         )
         .is_err()
@@ -376,6 +393,7 @@ impl State {
             data.push('\n');
         }
         data.push_str(&format!("language {}\n", self.language.code()));
+        data.push_str(&format!("always-on-top {}\n", u8::from(self.always_on_top)));
         if self.transparency != 0 {
             data.push_str(&format!("transparency {}\n", self.transparency));
         }
@@ -562,6 +580,12 @@ unsafe fn menu(hwnd: HWND) {
             lang.pick(["Язык интерфейса", "Interface language", "Sąsajos kalba"]),
         );
         let sizes = CreatePopupMenu();
+        add(
+            root,
+            43304,
+            lang.pick(["Поверх всех окон", "Always on top", "Visada viršuje"]),
+            s.always_on_top,
+        );
         for (i, name) in [
             lang.pick(["Мини", "Mini", "Mini"]),
             lang.pick(["Маленький", "Small", "Mažas"]),
@@ -907,6 +931,18 @@ unsafe fn menu(hwnd: HWND) {
     );
     PostMessageW(hwnd, WM_NULL, 0, 0);
     DestroyMenu(root);
+    if id == 43304 {
+        let enabled = STATE.with(|cell| !cell.borrow().always_on_top);
+        let order = if enabled { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        if SetWindowPos(hwnd, order, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) != 0 {
+            STATE.with(|cell| {
+                let mut state = cell.borrow_mut();
+                state.always_on_top = enabled;
+                state.save();
+            });
+        }
+        return;
+    }
     if id == 43303 {
         let lang = STATE.with(|cell| cell.borrow().language);
         let title = lang.pick(["Проверка обновлений", "Check for updates", "Naujinimų tikrinimas"]);
@@ -1343,6 +1379,10 @@ fn main() {
         }
         let _instance_lock = OwnedHandle::from_raw_handle(mutex.cast());
         if already_running {
+            let existing = FindWindowW(name.as_ptr(), null());
+            if !existing.is_null() {
+                SetWindowPos(existing, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
             return;
         }
         let instance = GetModuleHandleW(null());
@@ -1373,8 +1413,12 @@ fn main() {
             s.position = Some(point);
             (point.0, point.1, side)
         });
+        let mut style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        if STATE.with(|cell| cell.borrow().always_on_top) {
+            style |= WS_EX_TOPMOST;
+        }
         let hwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            style,
             name.as_ptr(),
             wide(STATE.with(|cell| cell.borrow().language).pick(WINDOW_TITLE)).as_ptr(),
             WS_POPUP,

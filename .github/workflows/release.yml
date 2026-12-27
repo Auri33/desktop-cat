@@ -18,6 +18,13 @@ jobs:
       DESKTOP_CAT_GITHUB_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build Windows editor
+        run: |
+          python -m pip install -r editor/requirements.txt
+          python editor/build.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,6 +62,7 @@ jobs:
           name: windows-android
           path: |
             target/release/desktop-cat.exe
+            target/editor/desktop-cat-editor.exe
             android/build/desktop-cat-android.apk
           if-no-files-found: error
 
@@ -66,10 +74,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build universal macOS app
         run: DESKTOP_CAT_VERSION="${GITHUB_REF_NAME#v}" bash macos/build.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build macOS editor
+        run: |
+          python -m pip install -r editor/requirements.txt
+          python editor/build.py
+          cp target/editor/desktop-cat-editor-macos.zip macos/build/
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: macos/build/desktop-cat-macos.zip
+          path: macos/build/*.zip
           if-no-files-found: error
 
   release:
@@ -86,7 +102,9 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             artifacts/windows-android/target/release/desktop-cat.exe \
+            artifacts/windows-android/target/editor/desktop-cat-editor.exe \
             artifacts/windows-android/android/build/desktop-cat-android.apk \
+            artifacts/macos/desktop-cat-editor-macos.zip \
             artifacts/macos/desktop-cat-macos.zip \
             --verify-tag --generate-notes --latest
 

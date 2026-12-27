@@ -85,8 +85,30 @@ const PIKACHU: [&[u8]; 9] = [
 const PACKS: [&[&[u8]]; 10] = [&MEOWS, &BELLS, &GRIFFIN, &WALL_E, &GIZMO, &EVE, &CHIP, &DALE, &FROG_CAT, &PIKACHU];
 
 pub const VOLUMES: [u8; 5] = [0, 25, 50, 75, 100];
-static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; PACKS.len()] =
-    [const { [const { OnceLock::new() }; 3] }; PACKS.len()];
+const TOTAL: usize = PACKS.len() + super::COATS.len();
+static QUIETER_CLIPS: [[OnceLock<Vec<Vec<u8>>>; 3]; TOTAL] =
+    [const { [const { OnceLock::new() }; 3] }; TOTAL];
+static CUSTOM: [OnceLock<Vec<Vec<u8>>>; super::COATS.len()] =
+    [const { OnceLock::new() }; super::COATS.len()];
+
+pub fn custom_pack(coat: usize) -> Option<usize> {
+    let clips = CUSTOM[coat].get_or_init(|| {
+        let dir = super::custom_dir();
+        (0..16).filter_map(|slot| {
+            let path = dir.join(format!("{coat}-{slot}.wav"));
+            if path.metadata().ok()?.len() > 1_000_000 { return None; }
+            let data = std::fs::read(path).ok()?;
+            if data.len() < 46 || !data.starts_with(b"RIFF") || &data[8..16] != b"WAVEfmt "
+                || &data[36..40] != b"data"
+                || u32::from_le_bytes(data[40..44].try_into().ok()?) as usize != data.len()-44
+                || u32::from_le_bytes(data[4..8].try_into().ok()?) as usize != data.len()-8 {
+                return None;
+            }
+            Some(data)
+        }).collect()
+    });
+    (!clips.is_empty()).then_some(PACKS.len() + coat)
+}
 
 fn quieter_wav(source: &[u8], percent: u8) -> Vec<u8> {
     let mut wav = source.to_vec();
@@ -115,7 +137,14 @@ pub fn play(previous: &mut Option<usize>, interrupt: bool, volume: usize, pack: 
         return;
     }
 
-    let clips = PACKS[pack];
+    let custom;
+    let clips = if pack < PACKS.len() {
+        PACKS[pack]
+    } else {
+        let Some(samples) = CUSTOM[pack - PACKS.len()].get() else { return };
+        custom = samples.iter().map(Vec::as_slice).collect::<Vec<_>>();
+        &custom[..]
+    };
     let start = pack * 16;
     let last = previous
         .and_then(|id| id.checked_sub(start))
