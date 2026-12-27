@@ -120,15 +120,15 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = prefs.bool(forKey: "normalWindowLevel") ? .normal : .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // The menu-bar app normally stays inactive while Finder or another app has focus.
+        panel.hidesOnDeactivate = false
         panel.isMovable = true
         panel.alphaValue = CGFloat(prefs.double(forKey: "opacity"))
         view = PetView(frame: NSRect(x: 0, y: 0, width: side, height: side))
         view.owner = self
         panel.contentView = view
         panel.setFrameAutosaveName("DesktopCatWindow")
-        panel.orderFrontRegardless()
+        applyWindowMode()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "🐾"
         status.button?.target = self
@@ -311,11 +311,19 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         status.button?.performClick(nil)
         status.menu = nil
     }
-    @objc private func toggleWindowLevel(_ item: NSMenuItem) {
-        let normal = panel.level == .floating
-        panel.level = normal ? .normal : .floating
-        prefs.set(normal, forKey: "normalWindowLevel")
+    private func applyWindowMode() {
+        let pinned = !prefs.bool(forKey: "normalWindowLevel")
+        // Remove the panel from any fullscreen Space it already joined.
+        panel.orderOut(nil)
+        panel.collectionBehavior = petWindowBehavior(pinned: pinned)
+        panel.level = pinned ? .floating : .normal
+        // Show once at the selected level without activating the app. At .normal
+        // other windows can subsequently cover the pet.
         panel.orderFrontRegardless()
+    }
+    @objc private func toggleWindowLevel(_ item: NSMenuItem) {
+        prefs.set(panel.level == .floating, forKey: "normalWindowLevel")
+        applyWindowMode()
     }
     @objc private func changeLanguage(_ item: NSMenuItem) { prefs.set(item.tag, forKey: "language") }
     @objc private func changeCoat(_ item: NSMenuItem) { prefs.set(item.tag, forKey: "coat"); view.needsDisplay = true }
@@ -418,7 +426,15 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
     @objc private func quit(_ sender: Any?) { NSApp.terminate(nil) }
 }
 
+private func petWindowBehavior(pinned: Bool) -> NSWindow.CollectionBehavior {
+    pinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.managed, .fullScreenNone]
+}
+
 if CommandLine.arguments.contains("--smoke-test") {
+    let normal = petWindowBehavior(pinned: false)
+    precondition(normal.contains(.fullScreenNone))
+    precondition(normal.intersection([.canJoinAllSpaces, .fullScreenAuxiliary]).isEmpty)
+    precondition(petWindowBehavior(pinned: true).contains([.canJoinAllSpaces, .fullScreenAuxiliary]))
     let side = 112
     for coat in 0..<cat_coat_count() {
         let frame = Frame(time: 1, typed: 0.9, clicked: -100, scrolled: -100,
