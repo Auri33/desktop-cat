@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod art;
+mod startup;
 mod coats;
 use coats::*;
 mod radio;
@@ -586,6 +587,8 @@ unsafe fn menu(hwnd: HWND) {
             lang.pick(["Поверх всех окон", "Always on top", "Visada viršuje"]),
             s.always_on_top,
         );
+        add(root, 43305, lang.pick(["Запускать при входе", "Launch at login", "Paleisti prisijungus"]),
+            startup::enabled().unwrap_or(false));
         for (i, name) in [
             lang.pick(["Мини", "Mini", "Mini"]),
             lang.pick(["Маленький", "Small", "Mažas"]),
@@ -931,6 +934,14 @@ unsafe fn menu(hwnd: HWND) {
     );
     PostMessageW(hwnd, WM_NULL, 0, 0);
     DestroyMenu(root);
+    if id == 43305 {
+        if let Err(error) = startup::toggle() {
+            let lang = STATE.with(|cell| cell.borrow().language);
+            let title = lang.pick(["Автозапуск", "Launch at login", "Paleidimas prisijungus"]);
+            MessageBoxW(hwnd, wide(&error.to_string()).as_ptr(), wide(title).as_ptr(), MB_OK | MB_ICONWARNING);
+        }
+        return;
+    }
     if id == 43304 {
         let enabled = STATE.with(|cell| !cell.borrow().always_on_top);
         let order = if enabled { HWND_TOPMOST } else { HWND_NOTOPMOST };

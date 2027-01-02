@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Carbon
+import ServiceManagement
 
 private let keyMap: [UInt16: UInt16] = [
     50:41,18:2,19:3,20:4,21:5,23:6,22:7,26:8,28:9,25:10,29:11,27:12,24:13,51:14,
@@ -263,6 +264,8 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         add(menu, tr("Поверх всех окон", "Always on top", "Visada viršuje"),
             #selector(toggleWindowLevel(_:)), 0, panel.level == .floating)
+        add(menu, tr("Запускать при входе", "Launch at login", "Paleisti prisijungus"),
+            #selector(toggleLogin(_:)), 0, launchAtLogin)
         submenu(menu, tr("Язык интерфейса", "Interface language", "Sąsajos kalba")) { list in
             for (index, label) in ["Русский", "English", "Lietuvių"].enumerated() {
                 add(list, label, #selector(changeLanguage(_:)), index, language == index)
@@ -311,6 +314,50 @@ final class DesktopCat: NSObject, NSApplicationDelegate {
         status.button?.performClick(nil)
         status.menu = nil
     }
+    private var loginFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/dev.desktopcat.macos.login.plist")
+    }
+
+    private var launchAtLogin: Bool {
+        if FileManager.default.fileExists(atPath: loginFile.path) { return true }
+        if #available(macOS 13.0, *) { return SMAppService.mainApp.status == .enabled }
+        return false
+    }
+
+    @objc private func toggleLogin(_ item: NSMenuItem) {
+        do {
+            // Also handle a login entry retained after upgrading from Monterey.
+            if FileManager.default.fileExists(atPath: loginFile.path) {
+                try FileManager.default.removeItem(at: loginFile)
+                return
+            }
+            if #available(macOS 13.0, *) {
+                let service = SMAppService.mainApp
+                if service.status == .enabled {
+                    try service.unregister()
+                    return
+                }
+                if service.status != .requiresApproval { try service.register() }
+                if service.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            } else {
+                let entry: [String: Any] = [
+                    "Label": "dev.desktopcat.macos.login",
+                    "ProgramArguments": ["/usr/bin/open", "-g", Bundle.main.bundlePath],
+                    "RunAtLoad": true
+                ]
+                let data = try PropertyListSerialization.data(fromPropertyList: entry, format: .xml, options: 0)
+                try FileManager.default.createDirectory(at: loginFile.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
+                try data.write(to: loginFile, options: .atomic)
+            }
+        } catch {
+            message(item.title, error.localizedDescription)
+        }
+    }
+
     private func applyWindowMode() {
         let pinned = !prefs.bool(forKey: "normalWindowLevel")
         // Remove the panel from any fullscreen Space it already joined.
